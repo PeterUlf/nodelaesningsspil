@@ -7,8 +7,11 @@
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nodespillet">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Nodespillet</title>
 <meta name="claude:search" content="Nodespillet er et spil til at lære at læse noder. Man ser en node på nodelinjerne og svarer ved at trykke på tangenten på et klaver. Niveauerne stiger automatisk fra G-nøglen til F-nøglen med hjælpelinjer, kryds og b, og der er klaverlyd, der kan slås til eller fra, og en daglig streak. Det ligner en nodetræner eller flashcard-spil til mobil.">
 <meta name="description" content="Lær at læse noder med klaver, niveauer og daglig streak.">
@@ -16,19 +19,25 @@
   /* Mørk stjernehimmel. Alle farver ligger her som variabler; se .claude/rules/design.md */
   :root { --bg:#10172e; --panel:#1a2342; --ink:#eef0ff; --muted:#a7afd6; --line:#2a3560; --staff:#8f9bd6; --amber:#ffb547; --ok:#6fd39a; --bad:#ff8b7b; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; }
   body { background: var(--bg); color: var(--ink); color-scheme: dark; font-family: "Space Grotesk", "Helvetica Neue", Helvetica, "Segoe UI", system-ui, -apple-system, sans-serif;
-         display: flex; justify-content: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-  #app { width: 100%; max-width: 460px; min-height: 100%; display: flex; flex-direction: column; padding: 14px 20px calc(18px + env(safe-area-inset-bottom)); }
-  /* Ingen del må klemmes under sin egen højde på en lav skærm (så løb teksterne ind i hinanden). Siden må hellere rulle. */
-  #app > * { flex-shrink: 0; }
+         display: flex; justify-content: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  /* iPhone: ingen dobbelttryk-zoom eller markering på knapper (touch-action arves ikke ind i #sheet, der kan rulle). */
+  button, input, #sheet { touch-action: manipulation; }
+  button { user-select: none; -webkit-user-select: none; }
+  /* Spillet fylder præcis skærmen og skal kunne ses uden at rulle. #app er skærmens højde, og når pladsen
+     ikke rækker, er det kun nodesystemet (#staffWrap), der giver sig. Intet andet krymper eller overlapper.
+     Toppen får plads til Dynamic Island, når spillet er lagt på hjemmeskærmen (statuslinjen er gennemsigtig). */
+  #app { width: 100%; max-width: 460px; height: 100%; display: flex; flex-direction: column; padding: calc(14px + env(safe-area-inset-top)) 20px 0; }
+  #app > *, .stage > * { flex-shrink: 0; }
   header { display: flex; align-items: center; gap: 4px; }
   header .title { flex: 1; font-size: 14px; font-weight: 600; letter-spacing: .18em; text-transform: lowercase; color: var(--muted); }
   header .title i { color: var(--amber); font-style: normal; }
-  .icon { background: none; border: 0; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); cursor: pointer; transition: background .15s; }
+  .icon { background: none; border: 0; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); cursor: pointer; transition: background .15s; }
   .icon:hover, .icon:active { background: var(--panel); }
   .icon svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .chip { font-size: 13px; color: var(--muted); letter-spacing: .04em; padding: 0 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .chip { font-size: 13px; color: var(--muted); letter-spacing: .04em; padding: 0 8px; min-height: 44px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
   .chip b { color: var(--ink); font-weight: 600; font-size: 15px; }
   .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
   .chip.on::before { background: var(--amber); }
@@ -43,13 +52,16 @@
   #stats { font-size: 12px; color: var(--muted); margin-top: 8px; display: flex; justify-content: space-between; letter-spacing: .02em; }
   #nudge { margin: 10px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--muted); min-height: 19px; }
   #nudge.done { color: var(--ok); }
-  /* Må ikke krympe under sit indhold: så flød noden, svaret og Næste ud under klaveret på lave skærme,
-     og et tryk på Næste ramte klaveret i stedet (spillet stod stille efter et forkert svar). */
-  .stage { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 10px 0 6px; }
-  #question { margin: 0 0 2px; font-size: 17px; font-weight: 500; }
+  /* .stage er kun en gruppe: dens dele står direkte i #app's kolonne, så de aldrig kan glide ind under svarene.
+     De to auto-marginer (#question og #answers) deler den ledige plads og centrerer spørgsmål og node. */
+  .stage { display: contents; }
+  #question { margin: auto 0 2px; padding-top: 10px; font-size: 17px; font-weight: 500; }
   #question .rep { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); font-weight: 600; margin-right: 8px; vertical-align: 2px; }
-  #staffWrap { position: relative; }
-  #staffWrap svg { width: 100%; height: auto; display: block; }
+  /* Nodesystemet er det eneste, der giver sig på en lav skærm: kanterne med stjerner skæres lige meget af foroven
+     og forneden, men noden bevarer sin størrelse og sin vandrette plads (rytmens noder står stadig over deres felt).
+     Mindst 45 % af bredden, så selv noder med 2 hjælpelinjer altid kan ses. */
+  #staffWrap { position: relative; flex-shrink: 1; min-height: 150px; min-height: calc((min(100vw, 460px) - 40px) * .45); overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+  #staffWrap svg { flex: none; width: 100%; height: auto; display: block; }
   #staff.fade { animation: fade .28s ease-out; }
   @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
   #replay { position: absolute; right: 0; top: 0; }
@@ -59,7 +71,7 @@
   .btn:active { transform: scale(.97); }
   .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
   .btn.small { padding: 8px 16px; min-height: 38px; font-size: 13px; white-space: nowrap; }
-  #answers { padding-top: 6px; }
+  #answers { margin-top: auto; padding: 12px 0 max(18px, calc(env(safe-area-inset-bottom) + 6px)); }
   #piano svg { width: 100%; height: auto; display: block; touch-action: manipulation; filter: drop-shadow(0 12px 18px rgba(0,0,0,.35)); }
   .wk { fill: #e9ecff; transition: fill .12s; }
   .wk:active { fill: #cfd5f5; }
@@ -74,9 +86,24 @@
   .lrow button:active { background: #24305a; }
   .lrow button.ok { background: var(--ok); color: var(--bg); } .lrow button.bad { background: var(--bad); color: var(--bg); }
   .lrow button.acc { min-height: 44px; } .lrow button.acc.on { background: var(--amber); color: var(--bg); }
-  #modal { position: fixed; inset: 0; background: rgba(5,8,20,.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  /* Lav skærm (fx iPhone i Safari, hvor værktøjslinjerne tager plads): lidt mindre luft mellem delene,
+     så svar, "Næste" og en hilsen på flere linjer kan være der uden at rulle. */
+  @media (max-height: 760px) {
+    #app { padding-top: calc(8px + env(safe-area-inset-top)); }
+    #mission { margin-top: 6px; }
+    .bar { margin-top: 10px; }
+    #stats { margin-top: 6px; }
+    #nudge { margin-top: 6px; }
+    #question { padding-top: 6px; }
+    #feedback { min-height: 24px; margin: 4px 0 0; }
+    #nextBtn { margin-top: 2px; }
+    #answers { padding-top: 8px; padding-bottom: max(12px, calc(env(safe-area-inset-bottom) + 6px)); }
+  }
+  #modal { position: fixed; inset: 0; background: rgba(5,8,20,.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center;
+           padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); z-index: 10; }
   #modal.show { display: flex; }
-  #sheet { background: var(--panel); border: 1px solid var(--line); border-radius: 26px; padding: 28px 26px 24px; max-width: 440px; width: 100%; max-height: 92vh; overflow: auto; user-select: text; -webkit-user-select: text; box-shadow: 0 30px 80px -20px rgba(0,0,0,.6); animation: fade .25s ease-out; }
+  /* max-height: 100 % af det synlige vindue (92vh var højere end skærmen i Safari, når værktøjslinjerne vises) */
+  #sheet { background: var(--panel); border: 1px solid var(--line); border-radius: 26px; padding: 28px 26px 24px; max-width: 440px; width: 100%; max-height: 100%; overflow: auto; overscroll-behavior: contain; user-select: text; -webkit-user-select: text; box-shadow: 0 30px 80px -20px rgba(0,0,0,.6); animation: fade .25s ease-out; }
   #sheet h2 { margin: 0 0 10px; font-size: 25px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
   #sheet p { line-height: 1.55; margin: 10px 0; font-size: 15px; color: #c9cfee; }
   #sheet b { color: var(--ink); }
@@ -86,7 +113,12 @@
   .seg { display: flex; background: var(--bg); border-radius: 999px; padding: 3px; }
   .seg button { border: 0; background: none; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-family: inherit; color: var(--muted); cursor: pointer; }
   .seg button.on { background: var(--amber); color: var(--bg); font-weight: 600; }
-  input[type=time] { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 6px 8px; font-size: 14px; color: var(--ink); color-scheme: dark; }
+  /* Små knapper ser små ud, men trykfladen er 44 px høj (usynlig forlængelse op og ned). */
+  .seg button, .btn.small { position: relative; }
+  .seg button::after, .btn.small::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 44px; transform: translateY(-50%); }
+  /* 16 px: mindre tekst i et felt får iPhone til at zoome ind, når man trykker i det */
+  input[type=time] { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 6px 10px; min-height: 44px; font-size: 16px; font-family: inherit; color: var(--ink); color-scheme: dark; }
+  .rtime { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .stgroup { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
   .stlist { display: flex; flex-direction: column; gap: 6px; }
   .stbtn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
@@ -843,6 +875,7 @@ function modal(html, noRefresh, done) {
   sheet.innerHTML = html;
   sheet.scrollTop = 0;   // ellers åbner fx QR-koden rullet lige så langt ned som menuen, man kom fra, og koden er skjult
   document.getElementById('modal').classList.add('show');
+  sheet.scrollTop = 0;   // også når vinduet lige er blevet synligt (før det var skjult, kunne rulningen ikke sættes)
   // Åbnes et vindue oven på et andet (fx Statistik fra menuen) uden egen afslutning,
   // beholdes det gamle vindues afslutning, så den stadig bliver kørt.
   modalDone = done || (wasOpen ? modalDone : null);
@@ -868,7 +901,7 @@ function openMenu() {
     <div class="row"><span>Svar med</span>${seg('sMode', [['piano', 'Klaver'], ['letters', 'Bogstaver']], S.mode)}</div>
     <div class="row"><span>Dagligt mål</span>${seg('sGoal', [[10, '10'], [20, '20'], [30, '30'], [50, '50']], S.goal)}</div>
     <div class="row"><span>Navne på tangenter</span>${seg('sLab', [[1, 'Vis'], [0, 'Skjul']], S.labels ? 1 : 0)}</div>
-    <div class="row"><span>Daglig påmindelse</span><span><input type="time" id="rt" value="${S.remind}"> <button class="btn small" id="ics">Hent</button></span></div>
+    <div class="row"><span>Daglig påmindelse</span><span class="rtime"><input type="time" id="rt" value="${S.remind}"><button class="btn small" id="ics">Hent</button></span></div>
     <p id="icsInfo" style="font-size:13px;color:var(--muted)"></p>
     <p style="font-size:13px;color:var(--muted)">"Hent" giver en kalenderfil. Åbn den, så lægger telefonens kalender en daglig alarm, der minder dig om din streak.</p>
     <div class="row"><span>Trin</span><button class="btn ghost small" id="stageBtn">Vælg trin</button></div>
@@ -1037,6 +1070,7 @@ document.getElementById('replay').onclick = playCur;
 document.getElementById('menuBtn').onclick = openMenu;
 document.getElementById('streakChip').onclick = openStats;
 document.getElementById('skyBtn').onclick = openSky;
+document.addEventListener('touchstart', () => {}, { passive: true });   // ellers viser iPhone ikke :active (tangent og knap trykkes ned)
 /* Tastatur på computer. B er H med b (en sort tangent), ikke H, så B virker kun, når de sorte tangenter er aktive.
    Noder med kryds eller b foran besvares på klaveret. Ved faste fortegn tæller tasten, fordi det netop er
    fejlen at glemme fortegnet ved nøglen, der øves. */
