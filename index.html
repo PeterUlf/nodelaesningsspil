@@ -422,6 +422,18 @@ function playMidi(m, dur) {
 
 /* ================== Spil-logik ================== */
 let cur = null, locked = false, row = 0, retry = [], lastKey = null, accPick = 0;
+/* Øverunde på et ældre trin (S.stage < S.maxStage): når hver tone i trinnets need er svaret rigtigt én gang
+   i runden, går spillet videre til næste trin. Runden huskes kun, mens siden er åben. */
+let practice = new Set();
+function practicing() { return S.track !== 'rytme' && S.stage < S.maxStage && S.stage < FREE; }
+function practiceLeft(it) { return practicing() && !practice.has(key(it)); }
+/* Videre til næste node efter et svar. Timeren glemmes, hvis noden allerede er skiftet (fx Enter eller nyt trin). */
+let toneTimer = null;
+function advanceLater(ms, fn) {
+  clearTimeout(toneTimer);
+  const shown = cur;
+  toneTimer = setTimeout(() => { toneTimer = null; if (cur === shown && locked && S.track !== 'rytme') fn(); }, ms);
+}
 
 function cnt(it) { return (S.stats[key(it)] || {}).ok || 0; }
 function bad(it) { return (S.stats[key(it)] || {}).bad || 0; }
@@ -441,7 +453,7 @@ function pick() {
   const reps = dueKeys().filter(k => k !== lastKey);
   if (reps.length && Math.random() < 0.4) return itemOf(reps[Math.floor(Math.random() * reps.length)]);
   const cand = [];
-  d.need.forEach(it => cand.push([it, (cnt(it) < GOAL ? 4 - cnt(it) + 0.5 * bad(it) : 1)]));
+  d.need.forEach(it => cand.push([it, (cnt(it) < GOAL ? 4 - cnt(it) + 0.5 * bad(it) : practiceLeft(it) ? 3 : 1)]));
   d.extra.forEach(it => cand.push([it, 0.6 + 0.3 * bad(it)]));
   const pool = cand.filter(c => key(c[0]) !== lastKey);
   const list = pool.length ? pool : cand;
@@ -474,8 +486,14 @@ function updateUI() {
     : `Trin ${Math.min(S.stage, FREE) + 1} af ${FREE + 1}${S.stage < S.maxStage ? ' · øvning' : ''}`;
   document.getElementById('stageTitle').textContent = d.title;
   document.getElementById('stageSub').textContent = d.sub;
-  document.getElementById('stageCount').textContent = p ? `${p.notes} / ${p.n} ${rytme ? 'rytmer' : 'toner'} klaret` : '';
-  document.getElementById('barFill').style.width = p ? (100 * p.done / p.total) + '%' : '100%';
+  if (!rytme && p && practicing()) {   // øverunde på et ældre trin: vis rundens fremgang
+    const done = stageDef(S.stage).need.filter(it => practice.has(key(it))).length;
+    document.getElementById('stageCount').textContent = `${done} / ${p.n} toner øvet`;
+    document.getElementById('barFill').style.width = (100 * done / p.n) + '%';
+  } else {
+    document.getElementById('stageCount').textContent = p ? `${p.notes} / ${p.n} ${rytme ? 'rytmer' : 'toner'} klaret` : '';
+    document.getElementById('barFill').style.width = p ? (100 * p.done / p.total) + '%' : '100%';
+  }
   document.getElementById('rowInfo').textContent = `Række: ${row} (bedste ${S.bestRow})`;
   const tc = todayCount();
   document.getElementById('dayInfo').textContent = tc >= S.goal ? `Målet er nået · ${tc}` : `${tc} / ${S.goal} i dag`;
@@ -574,18 +592,22 @@ function evaluate(right, paintKeys) {
     updateRep(k, true); if (s.ok >= GOAL) learnRep(k);
     drawStaff(document.getElementById('staff'), { clef: cur.clef, pos: cur.pos, acc: cur.acc, ks: cur.ks, ksColor, color: C_OK, stars: true });
     fb.style.color = C_OK; fb.textContent = 'Rigtigt! ' + noteName(cur) + (cur.acc ? ' ' + accSym(cur.acc) : '');
+    if (practicing()) practice.add(k);
     countDay();
     save(); updateUI();
     const p = stageProgress();
-    // Kun det nyeste trin går videre af sig selv. Øver man et gammelt trin, bliver man der.
-    if (p && p.done >= p.total && S.stage >= S.maxStage) setTimeout(stageClear, 700); else setTimeout(next, 700);
+    // Nyeste trin: videre, når alle toner er rigtige 3 gange. Ældre trin: videre efter en øverunde.
+    if (p && p.done >= p.total && S.stage >= S.maxStage) advanceLater(700, stageClear);
+    else if (p && practicing() && stageDef(S.stage).need.every(it => practice.has(key(it)))) advanceLater(700, practiceClear);
+    else advanceLater(700, next);
   } else {
     s.bad++; row = 0; retry.push({ it: cur, wait: 3 }); updateRep(k, false);
     drawStaff(document.getElementById('staff'), { clef: cur.clef, pos: cur.pos, acc: cur.acc, ks: cur.ks, ksColor, color: C_BAD, stars: true });
     fb.style.color = C_BAD; fb.textContent = 'Det var ' + noteName(cur) + (cur.acc ? ' ' + accSym(cur.acc) : '') + ' (' + posDesc(cur.pos) + ')'
       + (ksHit ? ' – se fortegnet ved nøglen' : '');
     save(); updateUI();
-    document.getElementById('nextBtn').style.display = 'block';
+    // Det rigtige svar står et øjeblik, og så kommer næste node af sig selv (Enter springer ventetiden over).
+    advanceLater(2000, next);
   }
 }
 function countDay() {
@@ -600,9 +622,14 @@ function countDay() {
 document.getElementById('nextBtn').onclick = next;
 
 function stageClear() {
-  S.stage++; S.maxStage = Math.max(S.maxStage, S.stage); retry = []; save();
+  S.stage++; S.maxStage = Math.max(S.maxStage, S.stage); retry = []; practice = new Set(); save();
   const d = stageDef(S.stage);
   modal(`<h2>Trin klaret</h2><p>Alle toner er rigtige 3 gange. Næste: <b>${d.name}</b>.</p><button class="btn" id="ok">Videre</button>`, false, () => { introFor(S.stage, next); });
+}
+function practiceClear() {   // øverunden på et ældre trin er færdig: videre til næste trin
+  S.stage++; retry = []; practice = new Set(); save(); updateUI();
+  const d = stageDef(S.stage);
+  modal(`<h2>Trin øvet</h2><p>Du har svaret rigtigt på alle toner i trinnet. Næste: <b>${d.name}</b>.</p><button class="btn" id="ok">Videre</button>`, false, () => { introFor(S.stage, next); });
 }
 
 /* ================== Rytme: Find slagene ==================
@@ -895,8 +922,16 @@ function closeModal() {
 function seg(id, opts, val) {
   return `<div class="seg" id="${id}">` + opts.map(([v, t]) => `<button data-v="${v}" class="${String(val) === String(v) ? 'on' : ''}">${t}</button>`).join('') + '</div>';
 }
+/* Skift mellem toner og rytme (menuen øverst). Hvert forløb fortsætter, hvor det slap. */
+function startTrack() {
+  clearTimeout(toneTimer); toneTimer = null; clearTimeout(rTimer); rTimer = null; stopRhythm();
+  if (S.track === 'rytme') { rretry = []; rstart(); }
+  else { retry = []; practice = new Set(); introFor(S.stage, next); }
+}
 function openMenu() {
+  let switched = false;
   modal(`<h2>Menu</h2>
+    <div class="row"><span>Øv</span>${seg('sTrack', [['tone', 'Tonalt'], ['rytme', 'Rytmik']], S.track === 'rytme' ? 'rytme' : 'tone')}</div>
     <div class="row"><span>Lyd (klaver)</span>${seg('sSound', [[1, 'Til'], [0, 'Fra']], S.sound ? 1 : 0)}</div>
     <div class="row"><span>Svar med</span>${seg('sMode', [['piano', 'Klaver'], ['letters', 'Bogstaver']], S.mode)}</div>
     <div class="row"><span>Dagligt mål</span>${seg('sGoal', [[10, '10'], [20, '20'], [30, '30'], [50, '50']], S.goal)}</div>
@@ -906,10 +941,11 @@ function openMenu() {
     <p style="font-size:13px;color:var(--muted)">"Hent" giver en kalenderfil. Åbn den, så lægger telefonens kalender en daglig alarm, der minder dig om din streak.</p>
     <div class="row"><span>Trin</span><button class="btn ghost small" id="stageBtn">Vælg trin</button></div>
     <div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:8px"><button class="btn ghost small" id="stBtn">Statistik</button><button class="btn ghost small" id="helpBtn">Forklaring</button><button class="btn ghost small" id="qrBtn">QR-kode</button><button class="btn ghost small" id="resetBtn">Nulstil</button></div>
-    <button class="btn" id="ok" style="margin-top:12px;width:100%">Luk</button>`, false, () => { buildAnswers(); updateUI(); });
+    <button class="btn" id="ok" style="margin-top:12px;width:100%">Luk</button>`, false, () => { if (switched) startTrack(); else { buildAnswers(); updateUI(); } });
   const bind = (id, fn) => document.querySelectorAll('#' + id + ' button').forEach(b => b.onclick = () => {
     document.querySelectorAll('#' + id + ' button').forEach(x => x.classList.remove('on')); b.classList.add('on'); fn(b.dataset.v); save();
   });
+  bind('sTrack', v => { if (v !== S.track) { S.track = v; switched = !switched; } });   // starter, når menuen lukkes
   bind('sSound', v => { S.sound = v === '1'; if (S.sound) { ensureAudio(); playCur(); } });
   bind('sMode', v => { S.mode = v; });
   bind('sLab', v => { S.labels = v === '1'; });
@@ -920,7 +956,7 @@ function openMenu() {
   document.getElementById('stageBtn').onclick = openStages;
   document.getElementById('helpBtn').onclick = () => {
     const k = S.track === 'rytme' ? rstageDef().intro : S.stage >= 8 && S.stage < FREE ? 'ks' + KS_STAGES[S.stage - 8] : S.stage >= 4 ? 'f' : 'g';
-    modalDone = null; showIntro(k, null);
+    modalDone = switched ? startTrack : null; showIntro(k, null);   // har man skiftet Tonalt/Rytmik, starter det nye forløb bagefter
   };
   document.getElementById('qrBtn').onclick = () => {
     const url = QR_URL;
@@ -965,7 +1001,7 @@ function openStages() {
       modalDone = rstart; closeModal(); return;
     }
     const i = +b.dataset.s;
-    S.track = 'tone'; S.stage = i; retry = []; save();
+    S.track = 'tone'; S.stage = i; retry = []; practice = new Set(); save();
     modalDone = () => introFor(i, next);   // ny node fra det valgte trin, når vinduet lukker
     closeModal();
   });
