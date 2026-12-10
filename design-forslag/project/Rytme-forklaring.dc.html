@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Rytme: forklaring før trin 1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ffb547}a:hover{color:#ffd79a}
+</style>
+</helmet>
+<div style="position:relative;width:390px;height:844px;box-sizing:border-box;padding:14px 20px 24px;background:#10172e;font-family:'Space Grotesk', system-ui, sans-serif;color:#eef0ff;display:flex;flex-direction:column;overflow:hidden">
+  <header style="display:flex;align-items:center;gap:4px">
+    <div style="flex:1;font-size:14px;font-weight:600;letter-spacing:0.18em;color:#a7afd6">node<span style="color:#ffb547">.</span>spillet</div>
+    <div style="display:flex;align-items:center;gap:6px;padding:0 8px;font-size:13px;color:#a7afd6;letter-spacing:0.04em"><span style="width:7px;height:7px;border-radius:50%;background:#2a3560"></span><b style="color:#eef0ff;font-weight:600;font-size:15px">5</b> dage</div>
+    <button aria-label="Lyd til/fra" style="width:40px;height:40px;border:0;border-radius:50%;background:none;color:#eef0ff;display:grid;place-items:center;padding:0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"></path><path d="M17 9.5l4 5M21 9.5l-4 5"></path></svg></button>
+    <button aria-label="Menu" style="width:40px;height:40px;border:0;border-radius:50%;background:none;color:#eef0ff;display:grid;place-items:center;padding:0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"></path></svg></button>
+  </header>
+  <section style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:12px">
+    <div>
+      <div style="font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#ffb547;font-weight:600">Trin 1 af 6 · Rytme</div>
+      <h1 style="margin:4px 0 3px;font-size:27px;font-weight:600;letter-spacing:-0.01em;line-height:1.1">Nodeværdier</h1>
+      <div style="font-size:14px;color:#a7afd6">Hvor længe varer noden?</div>
+    </div>
+  </section>
+  <div style="height:4px;background:#2a3560;border-radius:2px;margin-top:14px"></div>
+
+  <div style="position:absolute;inset:0;background:rgba(5,8,20,0.72);display:flex;align-items:center;justify-content:center;padding:16px">
+    <div role="dialog" aria-label="Nodeværdier" style="width:100%;box-sizing:border-box;background:#1a2342;border:1px solid #2a3560;border-radius:26px;padding:28px 26px 24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 30px 80px -20px rgba(0,0,0,0.6)">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <p style="margin:0;font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#ffb547;font-weight:600">Nyt trin · Rytme</p>
+        <h2 style="margin:0;font-size:25px;font-weight:600;letter-spacing:-0.01em;line-height:1.2">Nodeværdier</h2>
+      </div>
+      <p style="margin:0;font-size:15px;line-height:1.55;color:#c9cfee">En node viser, hvor længe tonen varer. Vi tæller i <b style="color:#eef0ff">slag</b>.</p>
+      <svg viewBox="0 0 336 206" style="width:100%;height:auto;display:block;background:#10172e;border-radius:14px" role="img" aria-label="En helnode varer 4 slag. To halvnoder varer 2 slag hver. Fire fjerdedelsnoder varer 1 slag hver. Alle tre rækker fylder 4 slag.">
+        <text x="48" y="18" text-anchor="middle" font-size="11" fill="#a7afd6" font-family="'Space Grotesk', sans-serif">1</text>
+        <text x="96" y="18" text-anchor="middle" font-size="11" fill="#a7afd6" font-family="'Space Grotesk', sans-serif">2</text>
+        <text x="144" y="18" text-anchor="middle" font-size="11" fill="#a7afd6" font-family="'Space Grotesk', sans-serif">3</text>
+        <text x="192" y="18" text-anchor="middle" font-size="11" fill="#a7afd6" font-family="'Space Grotesk', sans-serif">4</text>
+        <line x1="24" x2="24" y1="26" y2="200" stroke="#2a3560" stroke-width="1" stroke-dasharray="2 4"></line>
+        <line x1="72" x2="72" y1="26" y2="200" stroke="#2a3560" stroke-width="1" stroke-dasharray="2 4"></line>
+        <line x1="120" x2="120" y1="26" y2="200" stroke="#2a3560" stroke-width="1" stroke-dasharray="2 4"></line>
+        <line x1="168" x2="168" y1="26" y2="200" stroke="#2a3560" stroke-width="1" stroke-dasharray="2 4"></line>
+        <line x1="216" x2="216" y1="26" y2="200" stroke="#2a3560" stroke-width="1" stroke-dasharray="2 4"></line>
+
+        <ellipse cx="36" cy="50" rx="9.5" ry="6.6" fill="none" stroke="#eef0ff" stroke-width="2.6"></ellipse>
+        <rect x="24" y="62" width="188" height="4" rx="2" fill="#ffb547" opacity=".6"></rect>
+        <text x="322" y="46" text-anchor="end" font-size="12" fill="#a7afd6" font-family="'Space Grotesk', sans-serif">Helnode</text>
+        <text x="322" y="64" text-anchor="end" font-size="14" font-weight="600" fill="#ffb547" font-family="'Space Grotesk', sans-serif">4 slag</text>
+
+        <ellipse cx="36" cy="114" rx="8.6" ry="6" fill="none" stroke="#eef0ff" stroke-width="2.2" transform="rotate(-22 36 114)"></ellipse>
+        <line x1="43.9" x2="43.9" y1="112" y2="76" stroke="#eef0ff" stroke-width="2"></line>
+        <ellipse cx="132" cy="114" rx="8.6" ry="6" fill="none" stroke="#eef0ff" stroke-width="2.2" transform="rotate(-22 132 114)"></ellipse>
+        <line x1="139.9" x2="139.9" y1="112" y2="76" stroke="#eef0ff" stroke-width="2"></line>
+        <rect x="24" y="126" width="92" height="4" rx="2" fill="#ffb547" opacity=".6"></rect>
+        <rect x="120" y="126" width="92" height="4" rx="2" fill="#ffb547" opacity=".6"></rect>
+        <text x="322" y="110" text-anchor="end" font-size="12" fill="#a7afd6" font-family="'Space Grotesk', sans-serif">Halvnoder</text>
+        <text x="322" y="128" text-anchor="end" font-size="14" font-weight="600" fill="#ffb547" font-family="'Space Grotesk', sans-serif">2 + 2</text>
+
+        <ellipse cx="36" cy="178" rx="8.6" ry="6" fill="#eef0ff" transform="rotate(-22 36 178)"></ellipse>
+        <line x1="44.1" x2="44.1" y1="176" y2="140" stroke="#eef0ff" stroke-width="2"></line>
+        <ellipse cx="84" cy="178" rx="8.6" ry="6" fill="#eef0ff" transform="rotate(-22 84 178)"></ellipse>
+        <line x1="92.1" x2="92.1" y1="176" y2="140" stroke="#eef0ff" stroke-width="2"></line>
+        <ellipse cx="132" cy="178" rx="8.6" ry="6" fill="#eef0ff" transform="rotate(-22 132 178)"></ellipse>
+        <line x1="140.1" x2="140.1" y1="176" y2="140" stroke="#eef0ff" stroke-width="2"></line>
+        <ellipse cx="180" cy="178" rx="8.6" ry="6" fill="#eef0ff" transform="rotate(-22 180 178)"></ellipse>
+        <line x1="188.1" x2="188.1" y1="176" y2="140" stroke="#eef0ff" stroke-width="2"></line>
+        <rect x="24" y="190" width="44" height="4" rx="2" fill="#ffb547" opacity=".6"></rect>
+        <rect x="72" y="190" width="44" height="4" rx="2" fill="#ffb547" opacity=".6"></rect>
+        <rect x="120" y="190" width="44" height="4" rx="2" fill="#ffb547" opacity=".6"></rect>
+        <rect x="168" y="190" width="44" height="4" rx="2" fill="#ffb547" opacity=".6"></rect>
+        <text x="322" y="174" text-anchor="end" font-size="12" fill="#a7afd6" font-family="'Space Grotesk', sans-serif">Fjerdedelsnoder</text>
+        <text x="322" y="192" text-anchor="end" font-size="14" font-weight="600" fill="#ffb547" font-family="'Space Grotesk', sans-serif">1 + 1 + 1 + 1</text>
+      </svg>
+      <p style="margin:0;font-size:15px;line-height:1.55;color:#c9cfee">I <b style="color:#eef0ff">4/4-takt</b> er der 4 slag i hver takt. Én helnode fylder en hel takt.</p>
+      <p style="margin:0;font-size:15px;line-height:1.55;color:#c9cfee">Tæl stille eller højt i dit eget tempo. Der er ingen nedtælling.</p>
+      <button style="margin-top:4px;width:100%;min-height:48px;border:0;border-radius:999px;background:#ffb547;color:#10172e;font-family:inherit;font-size:15px;font-weight:600;letter-spacing:0.03em">Forstået – start</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

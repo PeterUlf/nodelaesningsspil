@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR-kode til Nodespillet</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4f1ea; display: flex; flex-direction: column; align-items: center; padding: 30px; }
+  #qr { background: #fff; padding: 16px; border-radius: 12px; box-shadow: 0 2px 8px #0002; }
+  p { max-width: 380px; text-align: center; color: #444; line-height: 1.4; }
+  code { word-break: break-all; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>Nodespillet</h1>
+<div id="qr"></div>
+<p>Scan koden med telefonens kamera. Du skal være logget ind på din Claude-konto på telefonen, fordi siden er privat.</p>
+<p><code id="url"></code></p>
+<script>
+  const URL_TO_OPEN = 'https://claude.ai/artifact/Tp2C67GRUXfRp5L9i6pctR';
+  const QR_ROWS = ["111111100011100110110011001111111","100000101000110101010011001000001","101110100011000010000010001011101","101110100001110101010011101011101","101110101101000001000001101011101","100000100100100001000111101000001","111111101010101010101010101111111","000000000100110011101111000000000","101010100101100101010111100010010","110111001011000010001100111100010","000000101111010011001010001100111","011111011101100110000101111010001","101010101010100000000100111111011","010100010010000101010000101000001","001100111011001001000100010001011","111011001001000101010101001000010","011010110110101001000101011001100","011011010100111111001100111100001","010100100101001000100110001000101","000110000100110011110111010110011","011101110011010110101100001001011","011111011100100111111110001001011","100100110111010110111010101010011","010001011111000011101111101110000","100011101101010111011101111111101","000000001000000000001101100011001","111111100000011011000001101010101","100000100100001110001100100010001","101110101100000000011000111111001","101110100101001101010011000010001","101110101010000001101011000011101","100000100101011101100111000010010","111111101011001001001111111011111"];
+  document.getElementById('url').textContent = URL_TO_OPEN;
+  const n = QR_ROWS.length, q = 4;
+  let d = '';
+  QR_ROWS.forEach((r, y) => { for (let x = 0; x < n; x++) if (r[x] === '1') d += `M${x + q} ${y + q}h1v1h-1z`; });
+  document.getElementById('qr').innerHTML = `<svg viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" width="256" height="256" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+{"v":3,"createdOnFiles":{"v":1,"at":"2026-12-09T12:00:00Z"},"title":"5 designs: sjovere nodespil","launch":{"view":"canvas"},
+"pages":[{"id":"designs","name":"5 designs"},{"id":"rytme","name":"Rytme"}],
+"boards":{
+"Main.dc.html":{"x":0,"y":0,"w":390,"h":844,"title":"1 · Frøhop"},
+"Nodeord.dc.html":{"x":470,"y":0,"w":390,"h":844,"title":"2 · Nodeord"},
+"Rumstaven.dc.html":{"x":940,"y":0,"w":390,"h":844,"title":"3 · Rumstaven"},
+"Nodevenner.dc.html":{"x":1410,"y":0,"w":390,"h":844,"title":"4 · Nodevenner"},
+"Nodeoeerne.dc.html":{"x":1880,"y":0,"w":390,"h":844,"title":"5 · Nodeøerne"},
+"Rytme-oversigt.dc.html":{"x":0,"y":0,"w":1280,"h":844,"title":"Rytme · Opbygning","page":"rytme"},
+"Rytme-forklaring.dc.html":{"x":1360,"y":0,"w":390,"h":844,"title":"0 · Forklaring før trin 1","page":"rytme"},
+"Rytme-nodevaerdi.dc.html":{"x":1830,"y":0,"w":390,"h":844,"title":"a · Nodeværdi","page":"rytme"},
+"Rytme-taelslag.dc.html":{"x":2300,"y":0,"w":390,"h":844,"title":"b · Tæl slagene","page":"rytme"},
+"Rytme-fyldtakten.dc.html":{"x":2770,"y":0,"w":390,"h":844,"title":"c · Fyld takten","page":"rytme"},
+"Rytme-findslagene.dc.html":{"x":3240,"y":0,"w":390,"h":844,"title":"d · Find slagene","page":"rytme"}
+},
+"order":["Main.dc.html","Nodeord.dc.html","Rumstaven.dc.html","Nodevenner.dc.html","Nodeoeerne.dc.html","Rytme-oversigt.dc.html","Rytme-forklaring.dc.html","Rytme-nodevaerdi.dc.html","Rytme-taelslag.dc.html","Rytme-fyldtakten.dc.html","Rytme-findslagene.dc.html"],
+"notes":{
+"titel":{"x":0,"y":-300,"text":"5 sjovere måder at lære noder på","kind":"title1","maxW":2270},
+"n1":{"x":0,"y":924,"w":390,"size":"m","fill":"green","text":"Frøhop: Frøen er noden. Den hopper rundt i dammen, og du siger, hvor den landede. Hver rigtig tone giver en flue. Hjælpelinjer er små pinde i vandet."},
+"n2":{"x":470,"y":924,"w":390,"size":"m","fill":"orange","text":"Nodeord: Noderne staver et dansk ord (GADE, HAGE, CAFE). Du læser tonerne og knækker ordet. Ledetråden hjælper, men kun noderne giver svaret."},
+"n3":{"x":940,"y":924,"w":390,"size":"m","fill":"blue","text":"Rumstaven: En ren node på en stjernehimmel. Hver rigtig tone tænder en stjerne i dit eget stjernebillede. Du svarer på klaveret, og der er ingen nedtælling."},
+"n4":{"x":1410,"y":924,"w":390,"size":"m","fill":"pink","text":"Nodevenner: Hver tone er et dyr: Cikade, Delfin, Elefant, Frø, Giraf, And og Hare. Svar rigtigt 3 gange på en tone, så bliver dyret din ven i albummet."},
+"n5":{"x":1880,"y":924,"w":390,"size":"m","fill":"teal","text":"Nodeøerne: Trinene bliver til øer på et søkort. Når alle toner på en ø er klaret 3 gange, sejler du videre. Kan bruges sammen med de fire andre idéer."},
+"rtitel":{"x":0,"y":-300,"text":"Rytmeøvelser: opbygning og skærme","kind":"title1","maxW":3630,"page":"rytme"},
+"r0":{"x":1360,"y":924,"w":390,"size":"m","fill":"teal","page":"rytme","text":"Forklaring: Før hvert nyt trin kommer en kort forklaring med en tegning. Her kan man se, at alle tre rækker fylder 4 slag."},
+"ra":{"x":1830,"y":924,"w":390,"size":"m","fill":"blue","page":"rytme","text":"Nodeværdi: Se én node eller pause, og vælg navnet. Knapperne viser ikke tegnet, så man skal kunne genkende det selv."},
+"rb":{"x":2300,"y":924,"w":390,"size":"m","fill":"orange","page":"rytme","text":"Tæl slagene, vist efter et forkert svar: Det rigtige svar bliver grønt, værdierne står under tegnene, og man trykker Næste i sit eget tempo."},
+"rc":{"x":2770,"y":924,"w":390,"size":"m","fill":"green","page":"rytme","text":"Fyld takten, vist efter et rigtigt svar: Noden lander i hullet, og regnestykket viser, at takten nu har 4 slag."},
+"rd":{"x":3240,"y":924,"w":390,"size":"m","fill":"purple","page":"rytme","text":"Find slagene: Hvert felt er et halvt slag. Man trykker, hvor noderne starter, og trykker Tjek, når man er klar. Ingen tid."}
+},
+"designSystems":[]}

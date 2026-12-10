@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<title>Rytme: nodeværdi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#ffb547}a:hover{color:#ffd79a}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;padding:14px 20px 24px;background:#10172e;font-family:'Space Grotesk', system-ui, sans-serif;color:#eef0ff;display:flex;flex-direction:column">
+  <header style="display:flex;align-items:center;gap:4px">
+    <div style="flex:1;font-size:14px;font-weight:600;letter-spacing:0.18em;color:#a7afd6">node<span style="color:#ffb547">.</span>spillet</div>
+    <div style="display:flex;align-items:center;gap:6px;padding:0 8px;font-size:13px;color:#a7afd6;letter-spacing:0.04em"><span style="width:7px;height:7px;border-radius:50%;background:#2a3560"></span><b style="color:#eef0ff;font-weight:600;font-size:15px">5</b> dage</div>
+    <button aria-label="Lyd til/fra" style="width:40px;height:40px;border:0;border-radius:50%;background:none;color:#eef0ff;display:grid;place-items:center;padding:0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"></path><path d="M17 9.5l4 5M21 9.5l-4 5"></path></svg></button>
+    <button aria-label="Menu" style="width:40px;height:40px;border:0;border-radius:50%;background:none;color:#eef0ff;display:grid;place-items:center;padding:0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 8h16M4 16h16"></path></svg></button>
+  </header>
+
+  <section style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:12px">
+    <div>
+      <div style="font-size:12px;letter-spacing:0.16em;text-transform:uppercase;color:#ffb547;font-weight:600">Trin 1 af 6 · Rytme</div>
+      <h1 style="margin:4px 0 3px;font-size:27px;font-weight:600;letter-spacing:-0.01em;line-height:1.1">Nodeværdier</h1>
+      <div style="font-size:14px;color:#a7afd6">Hvor længe varer noden?</div>
+    </div>
+    <button aria-label="Dagens stjernebillede" style="flex-shrink:0;background:none;border:0;padding:0;color:#a7afd6;font-family:inherit;font-size:11.5px;display:flex;flex-direction:column;align-items:center;gap:2px">
+      <svg width="112" height="60" viewBox="0 0 112 60" aria-hidden="true">
+        <path d="M32 20 L38 30 L43 42 L48 28 L54 36 L59 18 L64 28 L70 40 L75 48 L80 34 L86 42 L91 24 L96 32 L101 14 L106 24" fill="none" stroke="#4a5687" stroke-width="1" stroke-dasharray="2 3"></path>
+        <path d="M6 44 L11 32 L16 40 L22 26 L27 34 L32 20" fill="none" stroke="#ffb547" stroke-width="1.1" opacity=".6"></path>
+        <circle cx="32" cy="20" r="6" fill="#ffb547" opacity=".22"></circle>
+        <circle cx="6" cy="44" r="2.4" fill="#ffb547"></circle><circle cx="11" cy="32" r="2.4" fill="#ffb547"></circle><circle cx="16" cy="40" r="2.4" fill="#ffb547"></circle><circle cx="22" cy="26" r="2.4" fill="#ffb547"></circle><circle cx="27" cy="34" r="2.4" fill="#ffb547"></circle><circle cx="32" cy="20" r="2.6" fill="#ffb547"></circle>
+        <circle cx="38" cy="30" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="43" cy="42" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="48" cy="28" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="54" cy="36" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="59" cy="18" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="64" cy="28" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="70" cy="40" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="75" cy="48" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="80" cy="34" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="86" cy="42" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="91" cy="24" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="96" cy="32" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="101" cy="14" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle><circle cx="106" cy="24" r="2" fill="none" stroke="#7f89bb" stroke-width="1.1"></circle>
+      </svg>
+      <span>6 / 20 i dag</span>
+    </button>
+  </section>
+
+  <div style="height:4px;background:#2a3560;border-radius:2px;overflow:hidden;margin-top:14px"><div style="width:22%;height:100%;background:#ffb547;border-radius:2px"></div></div>
+  <div style="font-size:12px;color:#a7afd6;margin-top:8px;display:flex;justify-content:space-between;letter-spacing:0.02em"><span>Række: 3 (bedste 16)</span><span>2 / 9 rytmer klaret</span></div>
+  <p style="margin:10px 0 0;font-size:13.5px;line-height:1.4;color:#a7afd6">Du har en streak på 5 dage – svar rigtigt 20 gange i dag for at holde den!</p>
+
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;min-height:0;padding:10px 0 6px">
+    <p style="margin:0 0 2px;font-size:17px;font-weight:500">Hvad hedder noden?</p>
+    <svg viewBox="0 0 350 190" style="width:100%;height:auto;display:block" role="img" aria-label="En halvnode på en rytmelinje: åbent nodehoved med hals.">
+      <circle cx="24" cy="22" r="1.2" fill="#eef0ff" opacity=".8"></circle>
+      <circle cx="70" cy="44" r="1" fill="#eef0ff" opacity=".5"></circle>
+      <circle cx="118" cy="14" r="1.6" fill="#eef0ff" opacity=".9"></circle>
+      <circle cx="236" cy="30" r="1" fill="#eef0ff" opacity=".5"></circle>
+      <circle cx="292" cy="16" r="1.4" fill="#eef0ff" opacity=".8"></circle>
+      <circle cx="330" cy="48" r="1" fill="#eef0ff" opacity=".6"></circle>
+      <circle cx="44" cy="58" r="1" fill="#eef0ff" opacity=".4"></circle>
+      <circle cx="22" cy="176" r="1.2" fill="#eef0ff" opacity=".6"></circle>
+      <circle cx="96" cy="182" r="1" fill="#eef0ff" opacity=".5"></circle>
+      <circle cx="170" cy="174" r="1.4" fill="#eef0ff" opacity=".8"></circle>
+      <circle cx="262" cy="184" r="1" fill="#eef0ff" opacity=".5"></circle>
+      <circle cx="330" cy="170" r="1.2" fill="#eef0ff" opacity=".7"></circle>
+      <line x1="318" y1="22" x2="284" y2="38" stroke="#eef0ff" stroke-width="1.2" stroke-linecap="round" opacity=".45"></line>
+      <line x1="60" x2="290" y1="110" y2="110" stroke="#8f9bd6" stroke-width="1.4"></line>
+      <ellipse cx="175" cy="110" rx="9" ry="6.4" fill="none" stroke="#eef0ff" stroke-width="2.2" transform="rotate(-22 175 110)"></ellipse>
+      <line x1="183.3" x2="183.3" y1="108" y2="68" stroke="#eef0ff" stroke-width="2"></line>
+    </svg>
+    <div style="min-height:28px;margin:8px 0 2px"></div>
+  </div>
+
+  <div style="padding-top:6px;display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:8px">
+    <button style="min-height:60px;border:0;border-radius:14px;background:#1a2342;color:#eef0ff;box-shadow:inset 0 0 0 1px #2a3560;font-family:inherit;font-size:17px;font-weight:600">Helnode</button>
+    <button style="min-height:60px;border:0;border-radius:14px;background:#1a2342;color:#eef0ff;box-shadow:inset 0 0 0 1px #2a3560;font-family:inherit;font-size:17px;font-weight:600">Halvnode</button>
+    <button style="min-height:60px;border:0;border-radius:14px;background:#1a2342;color:#eef0ff;box-shadow:inset 0 0 0 1px #2a3560;font-family:inherit;font-size:17px;font-weight:600">Fjerdedelsnode</button>
+    <button style="min-height:60px;border:0;border-radius:14px;background:#1a2342;color:#eef0ff;box-shadow:inset 0 0 0 1px #2a3560;font-family:inherit;font-size:17px;font-weight:600">Ottendedelsnode</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

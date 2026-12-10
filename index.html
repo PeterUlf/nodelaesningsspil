@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#10172e">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Nodespillet</title>
+<meta name="claude:search" content="Nodespillet er et spil til at lære at læse noder. Man ser en node på nodelinjerne og svarer ved at trykke på tangenten på et klaver. Niveauerne stiger automatisk fra G-nøglen til F-nøglen med hjælpelinjer, kryds og b, og der er klaverlyd, der kan slås til eller fra, og en daglig streak. Det ligner en nodetræner eller flashcard-spil til mobil.">
+<meta name="description" content="Lær at læse noder med klaver, niveauer og daglig streak.">
+<style>
+  /* Mørk stjernehimmel. Alle farver ligger her som variabler; se .claude/rules/design.md */
+  :root { --bg:#10172e; --panel:#1a2342; --ink:#eef0ff; --muted:#a7afd6; --line:#2a3560; --staff:#8f9bd6; --amber:#ffb547; --ok:#6fd39a; --bad:#ff8b7b; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--ink); color-scheme: dark; font-family: "Space Grotesk", "Helvetica Neue", Helvetica, "Segoe UI", system-ui, -apple-system, sans-serif;
+         display: flex; justify-content: center; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  #app { width: 100%; max-width: 460px; min-height: 100%; display: flex; flex-direction: column; padding: 14px 20px calc(18px + env(safe-area-inset-bottom)); }
+  header { display: flex; align-items: center; gap: 4px; }
+  header .title { flex: 1; font-size: 14px; font-weight: 600; letter-spacing: .18em; text-transform: lowercase; color: var(--muted); }
+  header .title i { color: var(--amber); font-style: normal; }
+  .icon { background: none; border: 0; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); cursor: pointer; transition: background .15s; }
+  .icon:hover, .icon:active { background: var(--panel); }
+  .icon svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .chip { font-size: 13px; color: var(--muted); letter-spacing: .04em; padding: 0 8px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  .chip b { color: var(--ink); font-weight: 600; font-size: 15px; }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+  .chip.on::before { background: var(--amber); }
+  #mission { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-top: 12px; }
+  .mlabel { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: var(--amber); font-weight: 600; }
+  #mission h1 { margin: 4px 0 3px; font-size: 27px; font-weight: 600; letter-spacing: -.01em; line-height: 1.1; }
+  .msub { font-size: 14px; color: var(--muted); }
+  #skyBtn { flex-shrink: 0; background: none; border: 0; padding: 0; color: var(--muted); font: inherit; font-size: 11.5px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; }
+  #constel { width: 112px; height: 60px; display: block; }
+  .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 14px; }
+  .bar > div { height: 100%; width: 0; background: var(--amber); border-radius: 2px; transition: width .5s cubic-bezier(.2,.8,.2,1); }
+  #stats { font-size: 12px; color: var(--muted); margin-top: 8px; display: flex; justify-content: space-between; letter-spacing: .02em; }
+  #nudge { margin: 10px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--muted); min-height: 19px; }
+  #nudge.done { color: var(--ok); }
+  .stage { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: 10px 0 6px; }
+  #question { margin: 0 0 2px; font-size: 17px; font-weight: 500; }
+  #question .rep { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); font-weight: 600; margin-right: 8px; vertical-align: 2px; }
+  #staffWrap { position: relative; }
+  #staffWrap svg { width: 100%; height: auto; display: block; }
+  #staff.fade { animation: fade .28s ease-out; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  #replay { position: absolute; right: 0; top: 0; }
+  #feedback { min-height: 28px; text-align: center; font-size: 17px; font-weight: 500; margin: 8px 0 2px; letter-spacing: .01em; }
+  #nextBtn { display: none; margin: 4px auto 0; }
+  .btn { background: var(--amber); color: var(--bg); border: 0; border-radius: 999px; padding: 13px 28px; font-size: 15px; font-weight: 600; letter-spacing: .03em; cursor: pointer; min-height: 48px; transition: transform .1s, opacity .15s; font-family: inherit; }
+  .btn:active { transform: scale(.97); }
+  .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
+  .btn.small { padding: 8px 16px; min-height: 38px; font-size: 13px; white-space: nowrap; }
+  #answers { padding-top: 6px; }
+  #piano svg { width: 100%; height: auto; display: block; touch-action: manipulation; filter: drop-shadow(0 12px 18px rgba(0,0,0,.35)); }
+  .wk { fill: #e9ecff; transition: fill .12s; }
+  .wk:active { fill: #cfd5f5; }
+  .bk { fill: var(--bg); stroke: var(--line); stroke-width: 1; transition: fill .12s; }
+  .bk.off { fill: #4a5584; stroke: none; }
+  .wk.ok, .bk.ok { fill: var(--ok); }
+  .wk.bad, .bk.bad { fill: var(--bad); }
+  .klabel { font-size: 14px; font-weight: 600; fill: var(--bg); pointer-events: none; text-anchor: middle; letter-spacing: .04em; }
+  #letters { display: none; }
+  .lrow { display: flex; gap: 6px; margin-bottom: 6px; }
+  .lrow button { flex: 1; min-height: 54px; font-size: 19px; font-weight: 600; font-family: inherit; border: 0; border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; transition: background .12s; }
+  .lrow button:active { background: #24305a; }
+  .lrow button.ok { background: var(--ok); color: var(--bg); } .lrow button.bad { background: var(--bad); color: var(--bg); }
+  .lrow button.acc { min-height: 44px; } .lrow button.acc.on { background: var(--amber); color: var(--bg); }
+  #modal { position: fixed; inset: 0; background: rgba(5,8,20,.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  #modal.show { display: flex; }
+  #sheet { background: var(--panel); border: 1px solid var(--line); border-radius: 26px; padding: 28px 26px 24px; max-width: 440px; width: 100%; max-height: 92vh; overflow: auto; user-select: text; -webkit-user-select: text; box-shadow: 0 30px 80px -20px rgba(0,0,0,.6); animation: fade .25s ease-out; }
+  #sheet h2 { margin: 0 0 10px; font-size: 25px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+  #sheet p { line-height: 1.55; margin: 10px 0; font-size: 15px; color: #c9cfee; }
+  #sheet b { color: var(--ink); }
+  #sheet svg.demo { width: 100%; height: auto; background: var(--bg); border-radius: 14px; margin: 6px 0; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .row:last-of-type { border-bottom: 0; }
+  .seg { display: flex; background: var(--bg); border-radius: 999px; padding: 3px; }
+  .seg button { border: 0; background: none; border-radius: 999px; padding: 7px 14px; font-size: 13px; font-family: inherit; color: var(--muted); cursor: pointer; }
+  .seg button.on { background: var(--amber); color: var(--bg); font-weight: 600; }
+  input[type=time] { border: 1px solid var(--line); background: var(--bg); border-radius: 10px; padding: 6px 8px; font-size: 14px; color: var(--ink); color-scheme: dark; }
+  .stgroup { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+  .stlist { display: flex; flex-direction: column; gap: 6px; }
+  .stbtn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 8px 14px; border: 0; border-radius: 14px; background: var(--bg); color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
+  .stbtn small { display: block; font-size: 11.5px; color: var(--muted); letter-spacing: .04em; }
+  .stbtn .st { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .stbtn .st.ok { color: var(--ok); } .stbtn .st.now { color: var(--amber); }
+  .stbtn.cur { box-shadow: inset 0 0 0 1.5px var(--amber); }
+  .stbtn:disabled { opacity: .45; cursor: default; }
+  .tag { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 12.5px; background: var(--bg); color: var(--ink); margin: 3px 2px; }
+  .good { background: #1f3d35; } .mid { background: #3e3720; } .bad2 { background: #46272c; }
+  /* Rytme: Find slagene. Felterne er lige brede og fylder hele bredden, så noden står midt over sit felt. */
+  #question small { display: block; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--muted); }
+  #rgrid { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #rgrid button { margin: 0 3px; min-height: 56px; padding: 0; border: 0; border-radius: 12px; background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-family: inherit; font-size: 18px; font-weight: 600; cursor: pointer; transition: background .12s; }
+  #rgrid button.og { font-size: 13px; font-weight: 500; color: var(--muted); }
+  #rgrid button.on { background: var(--amber); color: var(--bg); box-shadow: none; }
+  #rgrid button.ok { background: var(--ok); color: var(--bg); box-shadow: none; }
+  #rgrid button.bad { background: var(--bad); color: var(--bg); box-shadow: none; }
+  #rgrid button.miss { box-shadow: inset 0 0 0 2px var(--ok); color: var(--ok); }
+  #rhythmAns { display: none; }
+  #rhythmAns .btn { width: 100%; }
+  #rhythmAns .btn:disabled { opacity: .45; cursor: default; }
+  #sheet svg.rdemo { width: 100%; height: auto; background: var(--bg); border-radius: 14px; margin: 6px 0; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="title">node<i>.</i>spillet</div>
+    <div class="chip" id="streakChip" title="Dagsstreak"><b>0</b> dage</div>
+    <button class="icon" id="soundBtn" aria-label="Lyd til/fra"></button>
+    <button class="icon" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg></button>
+  </header>
+  <section id="mission">
+    <div>
+      <div class="mlabel" id="stageNo"></div>
+      <h1 id="stageTitle"></h1>
+      <div class="msub" id="stageSub"></div>
+    </div>
+    <button id="skyBtn" aria-label="Dagens stjernebillede">
+      <svg id="constel" viewBox="0 0 112 60" aria-hidden="true"></svg>
+      <span id="dayInfo"></span>
+    </button>
+  </section>
+  <div class="bar"><div id="barFill"></div></div>
+  <div id="stats"><span id="rowInfo"></span><span id="stageCount"></span></div>
+  <div id="nudge"></div>
+  <div class="stage">
+    <p id="question">Hvad hedder noden?</p>
+    <div id="staffWrap">
+      <svg id="staff" viewBox="0 0 360 220"></svg>
+      <button class="icon" id="replay" aria-label="Afspil tonen igen" style="display:none"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 0114 0M9 12a3 3 0 016 0M12 12v.01"/></svg></button>
+    </div>
+    <div id="rgrid"></div>
+    <div id="feedback"></div>
+    <button class="btn" id="nextBtn">Næste</button>
+  </div>
+  <div id="answers">
+    <div id="piano"></div>
+    <div id="letters">
+      <div class="lrow" id="accRow"></div>
+      <div class="lrow" id="letterRow"></div>
+    </div>
+    <div id="rhythmAns"><button class="btn" id="checkBtn" disabled>Tjek</button></div>
+  </div>
+</div>
+<div id="modal"><div id="sheet"></div></div>
+
+<script>
+/* QR-kode til https://claude.ai/artifact/Tp2C67GRUXfRp5L9i6pctR (version 4, fejlretning M, maske 0) */
+const QR_ROWS = ["111111100011100110110011001111111","100000101000110101010011001000001","101110100011000010000010001011101","101110100001110101010011101011101","101110101101000001000001101011101","100000100100100001000111101000001","111111101010101010101010101111111","000000000100110011101111000000000","101010100101100101010111100010010","110111001011000010001100111100010","000000101111010011001010001100111","011111011101100110000101111010001","101010101010100000000100111111011","010100010010000101010000101000001","001100111011001001000100010001011","111011001001000101010101001000010","011010110110101001000101011001100","011011010100111111001100111100001","010100100101001000100110001000101","000110000100110011110111010110011","011101110011010110101100001001011","011111011100100111111110001001011","100100110111010110111010101010011","010001011111000011101111101110000","100011101101010111011101111111101","000000001000000000001101100011001","111111100000011011000001101010101","100000100100001110001100100010001","101110101100000000011000111111001","101110100101001101010011000010001","101110101010000001101011000011101","100000100101011101100111000010010","111111101011001001001111111011111"];
+</script>
+<script>
+/* ================== Musik-data ================== */
+const NAT = [0, 2, 4, 5, 7, 9, 11];            // halvtoner for C D E F G A H
+const LET = ['C', 'D', 'E', 'F', 'G', 'A', 'H'];
+const BASE = { treble: 2 + 7 * 4, bass: 4 + 7 * 2 };   // diatonisk tal for nederste linje: E4 / G2
+const GOAL = 3;            // hver tone skal besvares rigtigt 3 gange
+
+function letterIdx(clef, pos) { return (((BASE[clef] + pos) % 7) + 7) % 7; }
+function pcOf(it) { return (NAT[letterIdx(it.clef, it.pos)] + it.acc + 12) % 12; }
+function midiOf(it) {
+  const d = BASE[it.clef] + it.pos, oct = Math.floor(d / 7);
+  return 12 * (oct + 1) + NAT[((d % 7) + 7) % 7] + it.acc;
+}
+function noteName(it) {
+  const l = LET[letterIdx(it.clef, it.pos)];
+  if (it.acc === 0) return l;
+  if (it.acc === 1) return l + 'is';
+  if (l === 'H') return 'B';
+  if (l === 'E') return 'Es';
+  if (l === 'A') return 'As';
+  return l + 'es';
+}
+function accSym(a) { return a === 1 ? '♯' : a === -1 ? '♭' : ''; }
+function key(it) { return it.clef + ':' + it.pos + ':' + it.acc + (it.ks ? ':' + it.ks : ''); }
+function posDesc(p) {
+  if (p >= 0 && p <= 8) return p % 2 === 0 ? `linje ${p / 2 + 1}` : `mellemrum ${(p + 1) / 2}`;
+  if (p > 8) return p % 2 === 0 ? `${(p - 8) / 2}. hjælpelinje over` : (p === 9 ? 'lige over nodesystemet' : `over ${(p - 9) / 2}. hjælpelinje`);
+  return p % 2 === 0 ? `${-p / 2}. hjælpelinje under` : (p === -1 ? 'lige under nodesystemet' : `under ${(-p - 1) / 2}. hjælpelinje`);
+}
+
+function mkItems(clef, lo, hi, acc) {
+  const out = [];
+  for (let p = lo; p <= hi; p++) {
+    if (!acc) { out.push({ clef, pos: p, acc: 0 }); continue; }
+    const l = letterIdx(clef, p);
+    if (l !== 2 && l !== 6) out.push({ clef, pos: p, acc: 1 });    // ikke E♯ og H♯
+    if (l !== 0 && l !== 3) out.push({ clef, pos: p, acc: -1 });   // ikke C♭ og F♭
+  }
+  return out;
+}
+
+/* Faste fortegn: kryds eller b lige efter nøglen. De gælder for alle noder med det navn, i alle oktaver.
+   En node i et trin med faste fortegn har it.ks (fx 'G'), og it.acc er det fortegn, nøglen giver den. */
+const KEYSIG = { G: { name: 'G-dur', acc: 1, n: 1 }, F: { name: 'F-dur', acc: -1, n: 1 },
+                 D: { name: 'D-dur', acc: 1, n: 2 }, B: { name: 'B-dur', acc: -1, n: 2 } };
+const KS_ORDER = { '1': [3, 0, 4, 1, 5, 2, 6], '-1': [6, 2, 5, 1, 4, 0, 3] };   // bogstav-nr.: kryds F C G D A E H, b H E A D G C F
+const KS_POS = { '1': [8, 5, 9, 6, 3, 7, 4], '-1': [4, 7, 3, 6, 2, 5, 1] };     // pladser i G-nøglen; i F-nøglen 2 lavere
+function ksAcc(ks, clef, pos) { const k = KEYSIG[ks]; return KS_ORDER[k.acc].slice(0, k.n).includes(letterIdx(clef, pos)) ? k.acc : 0; }
+function ksItems(ks) {
+  const out = [];
+  for (const clef of ['treble', 'bass']) for (let p = -1; p <= 9; p++) out.push({ clef, pos: p, acc: ksAcc(ks, clef, p), ks });
+  return out;
+}
+
+/* Trin: 0-3 G-nøgle, 4-7 F-nøgle, 8-11 faste fortegn, 12 frit spil */
+const RANGES = [[-1, 9], [-3, 11], [-5, 13]];
+const STAGE_NAMES = ['uden hjælpelinjer', 'med 1 hjælpelinje', 'med 2 hjælpelinjer', 'med ♯ og ♭'];
+const STAGE_SUBS = ['Uden hjælpelinjer', '1 hjælpelinje over og under', '2 hjælpelinjer over og under', 'Med kryds og b'];
+const KS_STAGES = ['G', 'F', 'D', 'B'];
+const KS_SUBS = { G: 'G-dur: kryds på F', F: 'F-dur: b på H', D: 'D-dur: kryds på F og C', B: 'B-dur: b på H og E' };
+const FREE = 8 + KS_STAGES.length;   // frit spil er sidste trin
+function stageDef(s) {
+  if (s >= FREE) {
+    const all = [];
+    for (const c of ['treble', 'bass']) { all.push(...mkItems(c, -5, 13, false), ...mkItems(c, -1, 9, true)); }
+    // Faste fortegn: alle toner, de ændrer, plus hver fjerde af de andre, så man ikke kan gætte på, at der altid skal fortegn på.
+    KS_STAGES.forEach(ks => all.push(...ksItems(ks).filter((x, i) => x.acc || i % 4 === 0)));
+    return { clef: 'both', need: [], extra: all, acc: true, name: 'Frit spil – alle toner', title: 'Frit spil', sub: 'Alle toner i begge nøgler' };
+  }
+  if (s >= 8) {
+    // need: de toner, nøglens fortegn ændrer. extra: resten, så man ikke bare kan sætte fortegn på alt.
+    const ks = KS_STAGES[s - 8], all = ksItems(ks);
+    return { clef: 'both', need: all.filter(x => x.acc), extra: all.filter(x => !x.acc), acc: true, ks,
+             name: `Faste fortegn: ${KEYSIG[ks].name}`, title: 'Faste fortegn', sub: KS_SUBS[ks] };
+  }
+  const clef = s < 4 ? 'treble' : 'bass', lv = s % 4;
+  const cname = clef === 'treble' ? 'G-nøgle' : 'F-nøgle';
+  const nat = i => mkItems(clef, RANGES[i][0], RANGES[i][1], false);
+  let need, extra;
+  if (lv === 0) { need = nat(0); extra = []; }
+  else if (lv === 1) { need = nat(1).filter(x => x.pos < -1 || x.pos > 9); extra = nat(0); }
+  else if (lv === 2) { need = nat(2).filter(x => x.pos < -3 || x.pos > 11); extra = nat(1); }
+  else { need = mkItems(clef, -1, 9, true); extra = nat(2); }
+  return { clef, need, extra, acc: lv === 3, name: `${cname} ${STAGE_NAMES[lv]}`, title: cname, sub: STAGE_SUBS[lv] };
+}
+
+/* ================== Tilstand og lagring ================== */
+const SKEY = 'nodespil.v1';
+let S = { goal: 20, stage: 0, maxStage: 0, track: 'tone', rstage: 0, rmax: 0, stats: {}, seen: {}, rev: {}, bestRow: 0, last: null, streak: 0, bestStreak: 0, countDay: null, countToday: 0,
+          sound: false, mode: 'piano', labels: true, remind: '19:00' };
+try { Object.assign(S, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
+function save() { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} }
+
+function dayStr(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function today() { return dayStr(new Date()); }
+function yesterday() { const d = new Date(); d.setDate(d.getDate() - 1); return dayStr(d); }
+function currentStreak() { return (S.last === today() || S.last === yesterday()) ? S.streak : 0; }
+function todayCount() { return S.countDay === today() ? S.countToday : 0; }
+function addDays(n) { const d = new Date(); d.setDate(d.getDate() + n); return dayStr(d); }
+
+/* ================== Repetition over dage ==================
+   En tone er lært, når den er svaret rigtigt GOAL gange. Så får den en plads i S.rev: { box, due }.
+   box er en kasse på stigen, due er datoen for næste repetition. Rigtigt svar på en tone, der skal
+   repeteres i dag, flytter den en kasse op (længere til næste gang). Forkert svar sender den til kasse 0. */
+const REP_DAYS = [1, 2, 4, 8, 16, 30];   // dage til næste repetition for hver kasse
+function itemOf(k) { const [clef, pos, acc, ks] = k.split(':'), it = { clef, pos: +pos, acc: +acc }; if (ks) it.ks = ks; return it; }
+function isDue(k) { return !!S.rev[k] && S.rev[k].due <= today(); }
+/* Rytmer har nøgler som 'r:4-2-2'. De deler S.stats og S.rev med tonerne, men holdes adskilt:
+   dueKeys() giver toner, dueKeys('r') giver rytmer. */
+function isRKey(k) { return k.startsWith('r:'); }
+function dueKeys(kind) { const r = kind === 'r'; return Object.keys(S.rev).filter(k => isDue(k) && isRKey(k) === r); }
+function learnRep(k) { if (!S.rev[k]) S.rev[k] = { box: 0, due: addDays(REP_DAYS[0]) }; }
+function updateRep(k, right) {
+  const r = S.rev[k]; if (!r) return;
+  if (!right) { r.box = 0; r.due = addDays(REP_DAYS[0]); return; }
+  if (r.due <= today()) { r.box = Math.min(r.box + 1, REP_DAYS.length - 1); r.due = addDays(REP_DAYS[r.box]); }
+}
+/* Toner, der var lært, før repetition fandtes, får en plads, spredt over de næste 3 dage, så de ikke kommer på én gang. */
+function migrateRep() {
+  Object.keys(S.stats).filter(k => S.stats[k].ok >= GOAL && !S.rev[k]).forEach((k, i) => { S.rev[k] = { box: 0, due: addDays(1 + i % 3) }; });
+}
+
+/* ================== Tegning af nodesystem ================== */
+const SPc = 14, TL = 90, BT = TL + 4 * SPc, X0 = 16, X1 = 344, NX = 215;
+const NS = 'http://www.w3.org/2000/svg';
+/* farver til den mørke stjernehimmel (samme som CSS-variablerne) */
+const C_STAFF = '#8f9bd6', C_INK = '#eef0ff', C_OK = '#6fd39a', C_BAD = '#ff8b7b', C_AMBER = '#ffb547';
+/* stjerner i baggrunden: [x, y, radius, synlighed]. De ligger uden for nodernes område. */
+const STARS = [[24, 18, 1.2, .8], [70, 40, 1, .5], [118, 12, 1.6, .9], [150, 50, 1, .5], [292, 14, 1.4, .8], [336, 46, 1, .6],
+  [318, 74, 1.2, .5], [40, 66, 1, .4], [120, 66, 1.2, .6], [22, 204, 1.2, .6], [96, 206, 1, .5], [150, 196, 1.4, .8],
+  [290, 206, 1, .5], [340, 192, 1.2, .7], [300, 176, 1, .45], [96, 182, 1, .4]];
+function yFor(p) { return BT - p * SPc / 2; }
+function mk(parent, tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  parent.appendChild(e); return e;
+}
+/* kryds (a = 1) eller b (a = -1) med midten i x og på højden y */
+function drawAcc(svg, x, y, a, col) {
+  if (a === 1) {
+    const s = { stroke: col, 'stroke-width': 1.8 };
+    mk(svg, 'line', Object.assign({ x1: x - 3, x2: x - 3, y1: y - 14, y2: y + 14 }, s));
+    mk(svg, 'line', Object.assign({ x1: x + 3, x2: x + 3, y1: y - 12, y2: y + 16 }, s));
+    mk(svg, 'line', { x1: x - 8, x2: x + 8, y1: y - 1, y2: y - 5, stroke: col, 'stroke-width': 3.4 });
+    mk(svg, 'line', { x1: x - 8, x2: x + 8, y1: y + 6, y2: y + 2, stroke: col, 'stroke-width': 3.4 });
+  } else if (a === -1) {
+    mk(svg, 'line', { x1: x - 4, x2: x - 4, y1: y - 22, y2: y + 7, stroke: col, 'stroke-width': 2 });
+    mk(svg, 'path', { d: `M ${x - 4} ${y + 7} C ${x + 10} ${y + 1} ${x + 11} ${y - 11} ${x - 4} ${y - 5}`, fill: 'none', stroke: col, 'stroke-width': 2.4, 'stroke-linecap': 'round' });
+  }
+}
+function drawStaff(svg, o) {
+  svg.innerHTML = '';
+  if (o.vb) svg.setAttribute('viewBox', o.vb);
+  else if (svg.id === 'staff') svg.setAttribute('viewBox', '0 0 360 220');   // rytmen bruger en lavere viewBox i samme svg
+  if (o.stars) {
+    STARS.forEach(([x, y, r, op]) => mk(svg, 'circle', { cx: x, cy: y, r, fill: C_INK, opacity: op }));
+    mk(svg, 'line', { x1: 318, y1: 22, x2: 284, y2: 38, stroke: C_INK, 'stroke-width': 1.2, 'stroke-linecap': 'round', opacity: .45 });
+  }
+  for (let i = 0; i < 5; i++) mk(svg, 'line', { x1: X0, x2: X1, y1: TL + i * SPc, y2: TL + i * SPc, stroke: C_STAFF, 'stroke-width': 1.4 });
+  mk(svg, 'line', { x1: X0, x2: X0, y1: TL, y2: BT, stroke: C_STAFF, 'stroke-width': 2 });
+  const st = { fill: 'none', stroke: C_INK, 'stroke-width': 3.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+  if (o.clef === 'treble') {
+    const g = mk(svg, 'g', { transform: `translate(${X0 + 32} ${yFor(2)}) scale(.875)` });
+    mk(g, 'path', Object.assign({ d: 'M -9 40 C -9 52 7 52 5 38 L 2 -50 C 2 -64 16 -54 9 -36 C 3 -22 -17 -8 -14 8 C -11 24 16 22 15 2 C 14 -12 -5 -14 -5 0 C -5 9 5 10 6 3' }, st));
+  } else {
+    const g = mk(svg, 'g', { transform: `translate(${X0 + 22} ${yFor(6)}) scale(.875)` });
+    mk(g, 'circle', { cx: 0, cy: 0, r: 5.5, fill: C_INK });
+    mk(g, 'path', Object.assign({ d: 'M 0 -5 C 14 -8 24 2 20 14 C 16 30 4 38 -8 46' }, st));
+    mk(g, 'circle', { cx: 32, cy: -8, r: 2.8, fill: C_INK });
+    mk(g, 'circle', { cx: 32, cy: 8, r: 2.8, fill: C_INK });
+  }
+  if (o.ks) {   // faste fortegn lige efter nøglen (i F-nøglen står de 2 pladser lavere)
+    const k = KEYSIG[o.ks], sh = o.clef === 'bass' ? -2 : 0;
+    KS_POS[k.acc].slice(0, k.n).forEach((q, i) => drawAcc(svg, 84 + i * 16, yFor(q + sh), k.acc, o.ksColor || C_INK));
+  }
+  if (o.pos == null) return;
+  const p = o.pos, y = yFor(p), col = o.color || C_INK;
+  const lg = q => mk(svg, 'line', { x1: NX - 20, x2: NX + 20, y1: yFor(q), y2: yFor(q), stroke: C_STAFF, 'stroke-width': 1.4 });
+  if (p <= -2) for (let q = -2; q >= p; q -= 2) lg(q);
+  if (p >= 10) for (let q = 10; q <= p; q += 2) lg(q);
+  if (!o.ks) drawAcc(svg, NX - 28, y, o.acc, col);   // med faste fortegn står der intet foran noden
+  mk(svg, 'ellipse', { cx: NX, cy: y, rx: 10, ry: 7.4, fill: col, transform: `rotate(-20 ${NX} ${y})` });
+  const up = p < 4;
+  mk(svg, 'line', { x1: up ? NX + 9 : NX - 9, x2: up ? NX + 9 : NX - 9, y1: y, y2: up ? y - 46 : y + 46, stroke: col, 'stroke-width': 2 });
+  if (o.label) mk(svg, 'text', { x: NX + 34, y: y + 6, 'font-size': 20, 'font-weight': 700, fill: C_AMBER }, o.label);
+}
+
+/* ================== Lyd (klaver via Web Audio) ================== */
+let AC = null;
+function ensureAudio() {
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+  } catch (e) { AC = null; }
+  return AC;
+}
+/* dur (valgfri, sekunder): tonen dæmpes efter dur, så en rytme kan høres med rigtige nodelængder. Uden dur klinger den ud. */
+function playMidi(m, dur) {
+  const ac = ensureAudio(); if (!ac) return;
+  const f = 440 * Math.pow(2, (m - 69) / 12), t = ac.currentTime;
+  const master = ac.createGain(); master.gain.value = 0.32;
+  const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(9000, 1800 + f * 4);
+  master.connect(lp); lp.connect(ac.destination);
+  const amps = [1, .55, .32, .2, .12, .07, .04];
+  let len = Math.max(1.2, 3.2 - (m - 48) * 0.03);
+  if (dur) {
+    len = Math.min(len, dur);
+    master.gain.setValueAtTime(0.32, t + Math.max(0.01, len - 0.06));
+    master.gain.linearRampToValueAtTime(0.0001, t + len);
+  }
+  amps.forEach((a, i) => {
+    const k = i + 1, osc = ac.createOscillator(), g = ac.createGain();
+    osc.type = 'sine'; osc.frequency.value = f * k * (1 + 0.0003 * k * k);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(a, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len / Math.pow(k, 0.45));
+    osc.connect(g); g.connect(master);
+    osc.start(t); osc.stop(t + len + 0.1);
+  });
+  // lille "hammer"-knald
+  const n = ac.createBufferSource(), buf = ac.createBuffer(1, ac.sampleRate * 0.03, ac.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  n.buffer = buf; const ng = ac.createGain(); ng.gain.value = 0.12; n.connect(ng); ng.connect(master); n.start(t);
+}
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (S.sound) ensureAudio(); }, { passive: true }));
+
+/* ================== Spil-logik ================== */
+let cur = null, locked = false, row = 0, retry = [], lastKey = null, accPick = 0;
+
+function cnt(it) { return (S.stats[key(it)] || {}).ok || 0; }
+function bad(it) { return (S.stats[key(it)] || {}).bad || 0; }
+function stageProgress() {
+  const d = stageDef(S.stage);
+  if (!d.need.length) return null;
+  let done = 0; d.need.forEach(it => done += Math.min(cnt(it), GOAL));
+  return { done, total: d.need.length * GOAL, notes: d.need.filter(it => cnt(it) >= GOAL).length, n: d.need.length };
+}
+
+function pick() {
+  const d = stageDef(S.stage);
+  for (const r of retry) r.wait--;
+  const due = retry.findIndex(r => r.wait <= 0 && key(r.it) !== lastKey);
+  if (due >= 0) return retry.splice(due, 1)[0].it;
+  // Toner fra alle trin, der skal repeteres i dag, blandes ind (ca. 4 ud af 10 noder, så længe der er nogen).
+  const reps = dueKeys().filter(k => k !== lastKey);
+  if (reps.length && Math.random() < 0.4) return itemOf(reps[Math.floor(Math.random() * reps.length)]);
+  const cand = [];
+  d.need.forEach(it => cand.push([it, (cnt(it) < GOAL ? 4 - cnt(it) + 0.5 * bad(it) : 1)]));
+  d.extra.forEach(it => cand.push([it, 0.6 + 0.3 * bad(it)]));
+  const pool = cand.filter(c => key(c[0]) !== lastKey);
+  const list = pool.length ? pool : cand;
+  let sum = 0; list.forEach(c => sum += c[1]);
+  let r = Math.random() * sum;
+  for (const c of list) { r -= c[1]; if (r <= 0) return c[0]; }
+  return list[list.length - 1][0];
+}
+
+function next() {
+  if (S.track === 'rytme') { rnext(); return; }   // alle kald til next() virker i begge forløb
+  const el = document.getElementById('feedback'); el.textContent = ''; el.style.color = '';
+  document.getElementById('nextBtn').style.display = 'none';
+  cur = pick(); lastKey = key(cur); locked = false; accPick = 0;
+  cur.review = isDue(lastKey);
+  document.getElementById('question').innerHTML = cur.review ? '<span class="rep">Repetition</span>Hvad hedder noden?' : 'Hvad hedder noden?';
+  const sv = document.getElementById('staff');
+  drawStaff(sv, { clef: cur.clef, pos: cur.pos, acc: cur.acc, ks: cur.ks, stars: true });
+  sv.classList.remove('fade'); void sv.getBoundingClientRect(); sv.classList.add('fade');
+  buildAnswers(); updateUI();
+  if (cur.review && !S.seen.rep && !modalOpen()) showIntro('rep', null);
+  if (S.sound) setTimeout(() => playMidi(midiOf(cur)), 150);
+}
+
+function updateUI() {
+  const rytme = S.track === 'rytme';
+  const d = rytme ? rstageDef() : stageDef(S.stage), p = rytme ? rhythmProgress() : stageProgress();
+  document.getElementById('stageNo').textContent = rytme
+    ? `Rytme · trin ${S.rstage + 1}${S.rstage < S.rmax ? ' · klaret' : ''}`
+    : `Trin ${Math.min(S.stage, FREE) + 1} af ${FREE + 1}${S.stage < S.maxStage ? ' · øvning' : ''}`;
+  document.getElementById('stageTitle').textContent = d.title;
+  document.getElementById('stageSub').textContent = d.sub;
+  document.getElementById('stageCount').textContent = p ? `${p.notes} / ${p.n} ${rytme ? 'rytmer' : 'toner'} klaret` : '';
+  document.getElementById('barFill').style.width = p ? (100 * p.done / p.total) + '%' : '100%';
+  document.getElementById('rowInfo').textContent = `Række: ${row} (bedste ${S.bestRow})`;
+  const tc = todayCount();
+  document.getElementById('dayInfo').textContent = tc >= S.goal ? `Målet er nået · ${tc}` : `${tc} / ${S.goal} i dag`;
+  drawConstellation(tc);
+  const cs0 = currentStreak(), chip = document.getElementById('streakChip');
+  chip.innerHTML = `<b>${cs0}</b> ${cs0 === 1 ? 'dag' : 'dage'}`;
+  chip.classList.toggle('on', S.last === today());
+  document.getElementById('soundBtn').innerHTML = S.sound
+    ? '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>'
+    : '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9.5l4 5M21 9.5l-4 5"/></svg>';
+  const rp = document.getElementById('replay');   // i rytme kun efter svar: rytmen må ikke høres, før man har svaret
+  rp.style.display = S.sound && (!rytme || locked) ? '' : 'none';
+  rp.setAttribute('aria-label', rytme ? 'Afspil rytmen igen' : 'Afspil tonen igen');
+  const n = document.getElementById('nudge'), cs = currentStreak();
+  n.className = '';
+  if (S.last === today()) { n.className = 'done'; n.textContent = `Dagens mål er klaret. Streak: ${cs} ${cs === 1 ? 'dag' : 'dage'}. Du kan spille videre, så meget du vil.`; }
+  else if (S.last === yesterday() && S.streak > 0) n.textContent = `Du har en streak på ${S.streak} ${S.streak === 1 ? 'dag' : 'dage'} – svar rigtigt ${S.goal} gange i dag for at holde den!`;
+  else if (S.last) n.textContent = 'Ny start i dag! Svar rigtigt ' + S.goal + ' gange for at starte en ny streak.';
+  else n.textContent = `Svar rigtigt ${S.goal} gange hver dag for at bygge en streak.`;
+  const rc = dueKeys(rytme ? 'r' : 't').length;
+  if (rc) n.textContent += ` ${rc} ${rytme ? (rc === 1 ? 'rytme venter' : 'rytmer venter') : (rc === 1 ? 'tone venter' : 'toner venter')} på repetition.`;
+}
+
+/* ---- svar ---- */
+// Sorte tangenter er aktive i trin med kryds og b, og når en repetition fra sådan et trin har et fortegn.
+function accAllowed() { return stageDef(S.stage).acc || !!(cur && cur.acc); }
+
+function buildAnswers() {
+  const piano = document.getElementById('piano'), letters = document.getElementById('letters');
+  const rytme = S.track === 'rytme';
+  document.getElementById('rhythmAns').style.display = rytme ? 'block' : 'none';
+  document.getElementById('rgrid').style.display = rytme ? 'grid' : 'none';
+  if (rytme) { piano.style.display = 'none'; letters.style.display = 'none'; return; }   // felterne bygges i rnext()
+  piano.style.display = S.mode === 'piano' ? '' : 'none';
+  letters.style.display = S.mode === 'piano' ? 'none' : 'block';
+  if (S.mode === 'piano') {
+    piano.innerHTML = '';
+    const svg = mk(piano, 'svg', { viewBox: '0 0 350 150' });
+    const whites = [0, 2, 4, 5, 7, 9, 11];
+    whites.forEach((pc, i) => {
+      const r = mk(svg, 'rect', { x: i * 50 + 1, y: 1, width: 48, height: 148, rx: 3, class: 'wk', 'data-pc': pc });
+      r.addEventListener('pointerdown', e => { e.preventDefault(); answerPc(pc); });
+      if (S.labels) mk(svg, 'text', { x: i * 50 + 25, y: 140, class: 'klabel' }, LET[i]);
+    });
+    [[0, 1], [1, 3], [3, 6], [4, 8], [5, 10]].forEach(([i, pc]) => {
+      const r = mk(svg, 'rect', { x: (i + 1) * 50 - 17, y: 1, width: 34, height: 90, rx: 3, class: 'bk' + (accAllowed() ? '' : ' off'), 'data-pc': pc });
+      r.addEventListener('pointerdown', e => { e.preventDefault(); if (accAllowed()) answerPc(pc); });
+    });
+  } else {
+    const ar = document.getElementById('accRow'), lr = document.getElementById('letterRow');
+    ar.innerHTML = ''; lr.innerHTML = '';
+    if (accAllowed()) {
+      [['♯', 1], ['♭', -1]].forEach(([s, a]) => {
+        const b = document.createElement('button'); b.textContent = s; b.className = 'acc';
+        b.onclick = () => { accPick = accPick === a ? 0 : a; [...ar.children].forEach(x => x.classList.toggle('on', x.textContent === accSym(accPick))); };
+        ar.appendChild(b);
+      });
+      ar.style.display = 'flex';
+    } else ar.style.display = 'none';
+    LET.forEach((l, i) => {
+      const b = document.createElement('button'); b.textContent = l; b.dataset.i = i;
+      b.onclick = () => answerLetter(i);
+      lr.appendChild(b);
+    });
+  }
+}
+function keyEl(pc) { return document.querySelector(`#piano [data-pc="${pc}"]`); }
+
+function answerPc(pc) {
+  if (locked) return;
+  evaluate(pc === pcOf(cur), () => {
+    const t = keyEl(pc), c = keyEl(pcOf(cur));
+    if (t) t.classList.add(pc === pcOf(cur) ? 'ok' : 'bad');
+    if (c) c.classList.add('ok');
+  });
+}
+function answerLetter(i) {
+  if (locked) return;
+  const right = i === letterIdx(cur.clef, cur.pos) && accPick === cur.acc;
+  evaluate(right, () => {
+    const btns = document.getElementById('letterRow').children;
+    btns[i].classList.add(right ? 'ok' : 'bad');
+    btns[letterIdx(cur.clef, cur.pos)].classList.add('ok');
+  });
+}
+
+function evaluate(right, paintKeys) {
+  locked = true;
+  const k = key(cur), s = S.stats[k] || (S.stats[k] = { ok: 0, bad: 0 });
+  const fb = document.getElementById('feedback');
+  // Ændrer nøglens faste fortegn tonen, lyser fortegnene ravgule, så man ser, hvor fortegnet kom fra.
+  const ksHit = !!(cur.ks && cur.acc), ksColor = ksHit ? C_AMBER : null;
+  paintKeys();
+  if (right) {
+    s.ok++; row++; if (row > S.bestRow) S.bestRow = row;
+    updateRep(k, true); if (s.ok >= GOAL) learnRep(k);
+    drawStaff(document.getElementById('staff'), { clef: cur.clef, pos: cur.pos, acc: cur.acc, ks: cur.ks, ksColor, color: C_OK, stars: true });
+    fb.style.color = C_OK; fb.textContent = 'Rigtigt! ' + noteName(cur) + (cur.acc ? ' ' + accSym(cur.acc) : '');
+    countDay();
+    save(); updateUI();
+    const p = stageProgress();
+    // Kun det nyeste trin går videre af sig selv. Øver man et gammelt trin, bliver man der.
+    if (p && p.done >= p.total && S.stage >= S.maxStage) setTimeout(stageClear, 700); else setTimeout(next, 700);
+  } else {
+    s.bad++; row = 0; retry.push({ it: cur, wait: 3 }); updateRep(k, false);
+    drawStaff(document.getElementById('staff'), { clef: cur.clef, pos: cur.pos, acc: cur.acc, ks: cur.ks, ksColor, color: C_BAD, stars: true });
+    fb.style.color = C_BAD; fb.textContent = 'Det var ' + noteName(cur) + (cur.acc ? ' ' + accSym(cur.acc) : '') + ' (' + posDesc(cur.pos) + ')'
+      + (ksHit ? ' – se fortegnet ved nøglen' : '');
+    save(); updateUI();
+    document.getElementById('nextBtn').style.display = 'block';
+  }
+}
+function countDay() {
+  if (S.countDay !== today()) { S.countDay = today(); S.countToday = 0; }
+  S.countToday++;
+  if (S.countToday >= S.goal && S.last !== today()) {
+    S.streak = (S.last === yesterday()) ? S.streak + 1 : 1;
+    S.last = today(); if (S.streak > S.bestStreak) S.bestStreak = S.streak;
+    setTimeout(() => modalLater(`<h2>Dagens mål klaret</h2><p>Din streak er nu <b>${S.streak} ${S.streak === 1 ? 'dag' : 'dage'}</b>. Kom tilbage i morgen for at holde den.</p><button class="btn" id="ok">Fortsæt</button>`), 900);
+  }
+}
+document.getElementById('nextBtn').onclick = next;
+
+function stageClear() {
+  S.stage++; S.maxStage = Math.max(S.maxStage, S.stage); retry = []; save();
+  const d = stageDef(S.stage);
+  modal(`<h2>Trin klaret</h2><p>Alle toner er rigtige 3 gange. Næste: <b>${d.name}</b>.</p><button class="btn" id="ok">Videre</button>`, false, () => { introFor(S.stage, next); });
+}
+
+/* ================== Rytme: Find slagene ==================
+   Et eget forløb ved siden af tonerne (S.track = 'rytme', S.rstage, S.rmax). En rytme er én takt i 4/4,
+   skrevet som varigheder i ottendedele: 8 = helnode, 4 = halvnode, 2 = fjerdedel, 1 = ottendedel.
+   Under rytmen står et felt pr. slag (cells), og man trykker på de felter, hvor en node starter, og så Tjek.
+   Samme regler som tonerne: 3 rigtige pr. rytme, repetition over dage, tæller i dagens mål, ingen tid.
+   Lyd: med lyd tændt spilles rytmen, efter man har trykket Tjek, aldrig før (se lyd/CLAUDE.md). */
+const R_STAGES = [
+  { title: 'Find slagene', sub: 'Hel-, halv- og fjerdedelsnoder', name: 'Rytme: hel-, halv- og fjerdedelsnoder', cells: 4, intro: 'r1',
+    pats: [[8], [4, 4], [4, 2, 2], [2, 4, 2], [2, 2, 4], [2, 2, 2, 2]] }
+];
+let rcur = null, rretry = [], rsel = new Set(), rLast = null;
+/* Lyd til rytmen: et slag = 0,6 s (100 slag i minuttet) på tonen C5. Hver node dæmpes efter sin længde. */
+const RQ = 0.6, RMIDI = 72;
+let rSound = [], rTimer = null;
+function rlen(d) { return d.reduce((a, x) => a + x, 0) / 2 * RQ * 1000; }   // rytmens længde i ms
+function stopRhythm() { rSound.forEach(clearTimeout); rSound = []; }
+function playRhythm(d) {
+  stopRhythm(); let t = 0;
+  d.forEach(x => {
+    const len = x / 2 * RQ, play = () => playMidi(RMIDI, len * 0.92);
+    if (t) rSound.push(setTimeout(play, t * 1000)); else play();   // første tone straks, mens trykket stadig gælder (krav på iPhone)
+    t += len;
+  });
+}
+function rkey(d) { return 'r:' + d.join('-'); }
+function rdurs(k) { return k.slice(2).split('-').map(Number); }
+function rcnt(d) { return (S.stats[rkey(d)] || {}).ok || 0; }
+function rbad(d) { return (S.stats[rkey(d)] || {}).bad || 0; }
+function rstageDef() { return R_STAGES[Math.min(S.rstage, R_STAGES.length - 1)]; }
+function rhythmProgress() {
+  const st = rstageDef(); let done = 0;
+  st.pats.forEach(d => done += Math.min(rcnt(d), GOAL));
+  return { done, total: st.pats.length * GOAL, notes: st.pats.filter(d => rcnt(d) >= GOAL).length, n: st.pats.length };
+}
+function onsets(d, cells) { const per = 8 / cells, out = []; let t = 0; d.forEach(x => { out.push(t / per); t += x; }); return out; }   // felt-nr. hvor hver node starter
+function beatStr(x) { const b = x / 2; return b === 0.5 ? '½' : Number.isInteger(b) ? String(b) : Math.floor(b) + '½'; }
+function cellName(i, cells) { return cells === 4 ? String(i + 1) : i % 2 ? (i - 1) / 2 + 1 + '-og' : String(i / 2 + 1); }
+function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' og ' + a[a.length - 1]; }
+
+function rpick() {
+  const st = rstageDef();
+  for (const r of rretry) r.wait--;
+  const due = rretry.findIndex(r => r.wait <= 0 && rkey(r.d) !== rLast);
+  if (due >= 0) return { d: rretry.splice(due, 1)[0].d };
+  // Rytmer, der skal repeteres i dag, blandes ind, hvis de passer i dette trins felter.
+  const reps = dueKeys('r').filter(k => k !== rLast && onsets(rdurs(k), st.cells).every(Number.isInteger));
+  if (reps.length && Math.random() < 0.4) return { d: rdurs(reps[Math.floor(Math.random() * reps.length)]) };
+  const cand = st.pats.map(d => [d, rcnt(d) < GOAL ? 4 - rcnt(d) + 0.5 * rbad(d) : 1]);
+  const pool = cand.filter(c => rkey(c[0]) !== rLast), list = pool.length ? pool : cand;
+  let sum = 0; list.forEach(c => sum += c[1]);
+  let r = Math.random() * sum;
+  for (const c of list) { r -= c[1]; if (r <= 0) return { d: c[0] }; }
+  return { d: list[list.length - 1][0] };
+}
+function rstart() {
+  const k = rstageDef().intro;
+  if (k && !S.seen[k]) showIntro(k, next); else next();
+}
+function rnext() {
+  if (S.track !== 'rytme') { next(); return; }
+  clearTimeout(rTimer); rTimer = null; stopRhythm();   // fx Næste eller Enter, mens den forrige rytme spiller
+  const el = document.getElementById('feedback'); el.textContent = ''; el.style.color = '';
+  document.getElementById('nextBtn').style.display = 'none';
+  const st = rstageDef();
+  rcur = rpick(); rLast = rkey(rcur.d); locked = false; rsel = new Set();
+  rcur.review = isDue(rLast);
+  document.getElementById('question').innerHTML = (rcur.review ? '<span class="rep">Repetition</span>' : '')
+    + `Tryk, hvor hver node starter<small>4/4-takt · hvert felt er ${st.cells === 4 ? 'et slag' : 'et halvt slag'}</small>`;
+  const sv = document.getElementById('staff');
+  drawRhythm(sv, rcur.d, st.cells, {});
+  sv.classList.remove('fade'); void sv.getBoundingClientRect(); sv.classList.add('fade');
+  buildRGrid(); buildAnswers(); updateUI();
+}
+
+/* Tegning: én rytmelinje. Noden står midt over sit felt (felterne er lige brede og fylder hele bredden). */
+const RY = 100;
+function rcx(i, cells) { return (i + 0.5) * 360 / cells; }
+function drawRhythm(svg, d, cells, o) {
+  svg.innerHTML = ''; svg.setAttribute('viewBox', '0 0 360 170');
+  STARS.filter(s => s[1] < 50).forEach(([x, y, r, op]) => mk(svg, 'circle', { cx: x, cy: y, r, fill: C_INK, opacity: op }));
+  // Efter svar står varigheden mellem noden og feltet (oppe i hjørnet sidder knappen "afspil igen").
+  for (let i = 0; i < cells; i++) mk(svg, 'line', { x1: rcx(i, cells), x2: rcx(i, cells), y1: o.labels ? RY + 44 : RY + 14, y2: 170, stroke: '#2a3560', 'stroke-width': 1, 'stroke-dasharray': '2 4' });
+  mk(svg, 'line', { x1: 4, x2: 356.5, y1: RY, y2: RY, stroke: C_STAFF, 'stroke-width': 1.4 });
+  if (rcx(0, cells) > 34) ['4', '4'].forEach((t, i) => mk(svg, 'text', { x: 16, y: i ? RY + 20 : RY - 3, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 700, fill: C_INK }, t));
+  mk(svg, 'line', { x1: 349, x2: 349, y1: RY - 16, y2: RY + 16, stroke: C_STAFF, 'stroke-width': 1.4 });   // slutstreg
+  mk(svg, 'rect', { x: 352, y: RY - 16, width: 4.5, height: 32, fill: C_STAFF });
+  const per = 8 / cells, col = o.color || C_INK; let t = 0;
+  d.forEach(x => {
+    const cx = rcx(t / per, cells);
+    drawRNote(svg, cx, x, col);
+    if (o.labels) mk(svg, 'text', { x: cx, y: RY + 35, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: C_AMBER }, beatStr(x));
+    t += x;
+  });
+}
+function drawRNote(svg, cx, x, col) {
+  if (x === 8) { mk(svg, 'ellipse', { cx, cy: RY, rx: 10.5, ry: 7, fill: 'none', stroke: col, 'stroke-width': 3 }); return; }   // helnode: åben, uden hals
+  const open = x === 4, rot = `rotate(-20 ${cx} ${RY})`;
+  mk(svg, 'ellipse', open ? { cx, cy: RY, rx: 9.2, ry: 6.6, fill: 'none', stroke: col, 'stroke-width': 2.4, transform: rot }
+                          : { cx, cy: RY, rx: 10, ry: 7.4, fill: col, transform: rot });
+  const sx = cx + (open ? 8.6 : 9);
+  mk(svg, 'line', { x1: sx, x2: sx, y1: RY - 1, y2: RY - 42, stroke: col, 'stroke-width': 2 });
+  if (x === 1) mk(svg, 'path', { d: `M ${sx} ${RY - 42} C ${sx + 1.6} ${RY - 33} ${sx + 12} ${RY - 29} ${sx + 10.5} ${RY - 15}`, fill: 'none', stroke: col, 'stroke-width': 2.4, 'stroke-linecap': 'round' });
+}
+
+function buildRGrid() {
+  const g = document.getElementById('rgrid'), n = rstageDef().cells;
+  g.innerHTML = ''; g.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+  for (let i = 0; i < n; i++) {
+    const b = document.createElement('button'), name = cellName(i, n), og = name.endsWith('og');
+    b.textContent = og ? 'og' : name;
+    if (og) b.className = 'og';
+    b.setAttribute('aria-label', 'Slag ' + name); b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => rtoggle(i);
+    g.appendChild(b);
+  }
+  rCheckState();
+}
+function rtoggle(i) {
+  if (locked) return;
+  if (rsel.has(i)) rsel.delete(i); else rsel.add(i);
+  const b = document.getElementById('rgrid').children[i];
+  if (b) { b.classList.toggle('on', rsel.has(i)); b.setAttribute('aria-pressed', String(rsel.has(i))); }
+  rCheckState();
+}
+function rCheckState() {
+  const b = document.getElementById('checkBtn');
+  b.disabled = locked || !rsel.size;
+  b.style.visibility = locked ? 'hidden' : '';   // efter svar er det Næste (eller automatisk videre), ikke Tjek
+}
+function rcheck() {
+  if (locked || S.track !== 'rytme' || !rcur || !rsel.size) return;
+  locked = true; rCheckState();
+  const st = rstageDef(), on = onsets(rcur.d, st.cells), k = rkey(rcur.d);
+  const right = on.length === rsel.size && on.every(i => rsel.has(i));
+  const s = S.stats[k] || (S.stats[k] = { ok: 0, bad: 0 });
+  // Valgte felter bliver grønne (rigtige) eller koralrøde (forkerte). Felter, man glemte, får en grøn kant.
+  [...document.getElementById('rgrid').children].forEach((b, i) => {
+    b.classList.remove('on');
+    if (rsel.has(i)) b.classList.add(on.includes(i) ? 'ok' : 'bad');
+    else if (on.includes(i)) b.classList.add('miss');
+  });
+  drawRhythm(document.getElementById('staff'), rcur.d, st.cells, { labels: true, color: right ? C_OK : null });
+  if (S.sound) playRhythm(rcur.d);
+  const fb = document.getElementById('feedback');
+  if (right) {
+    s.ok++; row++; if (row > S.bestRow) S.bestRow = row;
+    updateRep(k, true); if (s.ok >= GOAL) learnRep(k);
+    fb.style.color = C_OK; fb.textContent = 'Rigtigt! ' + rcur.d.map(beatStr).join(' + ') + ' = ' + beatStr(rcur.d.reduce((a, x) => a + x, 0)) + ' slag';
+    countDay(); save(); updateUI();
+    const p = rhythmProgress();
+    // Med lyd venter spillet, til rytmen er spillet færdig. Ellers 850 ms. "Rytmetrin klaret" og
+    // "Dagens mål klaret" (900 ms) venter på hinanden i modalLater-køen, uanset hvem der kommer først.
+    const wait = S.sound ? rlen(rcur.d) + 400 : 850;
+    const then = p.done >= p.total && S.rstage >= S.rmax ? rstageClear : next;
+    rTimer = setTimeout(() => { rTimer = null; if (S.track === 'rytme') then(); }, wait);   // ikke hvis man imens har skiftet til toner
+  } else {
+    s.bad++; row = 0; rretry.push({ d: rcur.d, wait: 3 }); updateRep(k, false);
+    fb.style.color = C_BAD; fb.textContent = (on.length === 1 ? 'Noden starter på ' : 'Noderne starter på ') + andList(on.map(i => cellName(i, st.cells)));
+    save(); updateUI();
+    document.getElementById('nextBtn').style.display = 'block';
+  }
+}
+document.getElementById('checkBtn').onclick = rcheck;
+function rstageClear() {
+  S.rmax = Math.max(S.rmax, S.rstage + 1);
+  const more = S.rstage + 1 < R_STAGES.length;
+  if (more) S.rstage++;
+  save(); updateUI();
+  if (more) modalLater(`<h2>Rytmetrin klaret</h2><p>Alle rytmer er rigtige 3 gange. Næste: <b>${rstageDef().name}</b>.</p><button class="btn" id="ok">Videre</button>`, rstart);
+  else modalLater(`<h2>Rytmetrin klaret</h2><p>Alle rytmer i trinnet er rigtige 3 gange. Flere rytmetrin kommer senere.</p>
+    <p>Du kan øve videre her, eller vælge et trin med toner under <b>Vælg trin</b> i menuen.</p><button class="btn" id="ok">Øv videre</button>`, next);
+}
+
+/* ================== Forklaringer ================== */
+function demo(o, vb) { return `<svg class="demo" id="demo${demo.n = (demo.n || 0) + 1}" viewBox="${vb || '0 40 360 150'}"></svg>`; }
+const INTROS = {
+  g: { title: 'Velkommen! Sådan læser du noder',
+    html: () => `<p>Noder står på <b>5 linjer</b>. Nøglen først på linjerne fortæller, hvilke toner linjerne har.</p>
+      ${demo()}
+      <p>Det her er <b>G-nøglen</b> (diskantnøglen). Krøllen i midten cirkler om linjen for tonen <b>G</b> – den anden linje nedefra.</p>
+      <p>Jo højere en node står, jo højere er tonen. Tonerne hedder <b>C D E F G A H</b>, og så begynder det forfra.</p>
+      <p>Tryk på det rigtige navn på klaveret under noden. Du kan ikke tabe – det vigtigste er at svare rigtigt, ikke hurtigt.</p>`,
+    draw: () => [{ clef: 'treble', pos: 2, label: 'G' }] },
+  ledger: { title: 'Hjælpelinjer',
+    html: () => `<p>Nogle toner ligger højere eller lavere end de fem linjer. Så får noden en lille ekstra streg, en <b>hjælpelinje</b>.</p>
+      ${demo()}<p>Her kommer noden under nodesystemet. Tæl linjerne for at finde navnet.</p>`,
+    draw: () => [{ clef: 'treble', pos: -2, label: 'C' }] },
+  acc: { title: 'Kryds og b',
+    html: () => `<p><b>Kryds (♯)</b> hæver tonen en halv tone. Det hedder fx <b>Cis</b>.</p>
+      <p><b>b (♭)</b> sænker tonen en halv tone. Det hedder fx <b>Des</b>. Tegnet står foran noden.</p>
+      ${demo()}${demo()}
+      <p>På klaveret er de sorte tangenter halve toner. <b>Cis og Des er den samme tangent.</b> Nu er de sorte tangenter aktive.</p>`,
+    draw: () => [{ clef: 'treble', pos: -1, acc: 1, label: 'Cis' }, { clef: 'treble', pos: 1, acc: -1, label: 'Es' }] },
+  rep: { title: 'Repetition',
+    html: () => `<p>Toner, du har lært, kommer igen efter <b>1, 2, 4, 8, 16 og 30 dage</b>. Svarer du rigtigt, går der længere tid til næste gang. Svarer du forkert, kommer tonen igen i morgen.</p>
+      <p>Derfor kan du møde toner fra tidligere trin, fx G-nøglen, mens du øver F-nøglen. Der står <b>Repetition</b> over noden, når det sker.</p>
+      <p>Det er sådan, tonerne kommer til at sidde fast.</p>`,
+    draw: () => [] },
+  f: { title: 'F-nøglen',
+    html: () => `<p><b>F-nøglen</b> (basnøglen) bruges til lave toner.</p>${demo()}
+      <p>De to prikker står omkring linjen for tonen <b>F</b> – den anden linje oppefra. Her er nederste linje tonen G, og alt ligger lavere end i G-nøglen.</p>
+      <p>Nu starter vi forfra uden hjælpelinjer, ligesom før.</p>`,
+    draw: () => [{ clef: 'bass', pos: 6, label: 'F' }] },
+  r1: { title: 'Rytme: find slagene',
+    html: () => `<p>En node viser også, <b>hvor længe</b> tonen varer. Vi tæller i <b>slag</b>.</p>
+      <svg class="rdemo" viewBox="0 0 336 206" role="img" aria-label="En helnode varer 4 slag. To halvnoder varer 2 slag hver. Fire fjerdedelsnoder varer 1 slag hver. Alle tre rækker fylder 4 slag.">
+        ${[48, 96, 144, 192].map((x, i) => `<text x="${x}" y="18" text-anchor="middle" font-size="11" fill="#a7afd6">${i + 1}</text>`).join('')}
+        ${[24, 72, 120, 168, 216].map(x => `<line x1="${x}" x2="${x}" y1="26" y2="200" stroke="#2a3560" stroke-dasharray="2 4"/>`).join('')}
+        <ellipse cx="36" cy="50" rx="9.5" ry="6.6" fill="none" stroke="#eef0ff" stroke-width="2.6"/>
+        <rect x="24" y="62" width="188" height="4" rx="2" fill="#ffb547" opacity=".6"/>
+        <text x="322" y="46" text-anchor="end" font-size="12" fill="#a7afd6">Helnode</text>
+        <text x="322" y="64" text-anchor="end" font-size="14" font-weight="600" fill="#ffb547">4 slag</text>
+        ${[36, 132].map(x => `<ellipse cx="${x}" cy="114" rx="8.6" ry="6" fill="none" stroke="#eef0ff" stroke-width="2.2" transform="rotate(-22 ${x} 114)"/><line x1="${x + 7.9}" x2="${x + 7.9}" y1="112" y2="76" stroke="#eef0ff" stroke-width="2"/>`).join('')}
+        <rect x="24" y="126" width="92" height="4" rx="2" fill="#ffb547" opacity=".6"/><rect x="120" y="126" width="92" height="4" rx="2" fill="#ffb547" opacity=".6"/>
+        <text x="322" y="110" text-anchor="end" font-size="12" fill="#a7afd6">Halvnoder</text>
+        <text x="322" y="128" text-anchor="end" font-size="14" font-weight="600" fill="#ffb547">2 + 2</text>
+        ${[36, 84, 132, 180].map(x => `<ellipse cx="${x}" cy="178" rx="8.6" ry="6" fill="#eef0ff" transform="rotate(-22 ${x} 178)"/><line x1="${x + 8.1}" x2="${x + 8.1}" y1="176" y2="140" stroke="#eef0ff" stroke-width="2"/><rect x="${x - 12}" y="190" width="44" height="4" rx="2" fill="#ffb547" opacity=".6"/>`).join('')}
+        <text x="322" y="174" text-anchor="end" font-size="12" fill="#a7afd6">Fjerdedelsnoder</text>
+        <text x="322" y="192" text-anchor="end" font-size="14" font-weight="600" fill="#ffb547">1 + 1 + 1 + 1</text>
+      </svg>
+      <p>I <b>4/4-takt</b> er der 4 slag i hver takt. Felterne under rytmen er de 4 slag.</p>
+      <p>Tryk på de felter, hvor en node <b>starter</b>, og tryk så <b>Tjek</b>. Efter en halvnode springer du et felt over, fordi den varer 2 slag.</p>
+      <p>Der er ingen nedtælling. Tæl stille eller højt i dit eget tempo.</p>`,
+    draw: () => [] },
+  ksG: { title: 'Faste fortegn',
+    html: () => `<p>Kryds og b kan også stå <b>lige efter nøglen</b>. Så hedder de <b>faste fortegn</b>, og de gælder for alle noder med det navn.</p>
+      ${demo()}
+      <p>Her står et kryds på F-linjen. Så er <b>alle F'er Fis</b>, også når der ikke står noget foran noden, og også i andre oktaver.</p>
+      ${demo()}
+      <p>I F-nøglen står krydset også på F-linjen. Med ét kryds hedder tonearten <b>G-dur</b>.</p>
+      <p>Kig altid ved nøglen først. Når tonen er hævet, svarer du på en sort tangent.</p>`,
+    draw: () => [{ clef: 'treble', pos: 1, ks: 'G', label: 'Fis' }, { clef: 'bass', pos: 6, ks: 'G', label: 'Fis' }] },
+  ksF: { title: 'F-dur: et b ved nøglen',
+    html: () => `<p>Nu står der et <b>b på H-linjen</b>. Så bliver alle H'er sænket en halv tone og hedder <b>B</b>.</p>
+      ${demo()}
+      <p>B er den sorte tangent lige til venstre for H. Med ét b hedder tonearten <b>F-dur</b>.</p>`,
+    draw: () => [{ clef: 'treble', pos: 4, ks: 'F', label: 'B' }] },
+  ksD: { title: 'D-dur: to kryds',
+    html: () => `<p>To kryds ved nøglen: på <b>F</b> og <b>C</b>. Alle F'er er Fis, og alle C'er er Cis.</p>
+      ${demo()}
+      <p>Krydsene kommer altid i samme rækkefølge: først F, så C. Med to kryds hedder tonearten <b>D-dur</b>.</p>`,
+    draw: () => [{ clef: 'treble', pos: 5, ks: 'D', label: 'Cis' }] },
+  ksB: { title: 'B-dur: to b',
+    html: () => `<p>To b ved nøglen: på <b>H</b> og <b>E</b>. Alle H'er er B, og alle E'er er Es.</p>
+      ${demo()}
+      <p>B'erne kommer altid i samme rækkefølge: først H, så E. Med to b hedder tonearten <b>B-dur</b>.</p>`,
+    draw: () => [{ clef: 'treble', pos: 0, ks: 'B', label: 'Es' }] }
+};
+function introKey(stage) { return { 0: 'g', 1: 'ledger', 3: 'acc', 4: 'f', 8: 'ksG', 9: 'ksF', 10: 'ksD', 11: 'ksB' }[stage]; }
+function introFor(stage, then, force) {
+  const k = force || introKey(stage);
+  if (!k || (!force && S.seen[k])) { then && then(); return; }
+  showIntro(k, then);
+}
+function showIntro(k, then) {
+  const it = INTROS[k];
+  modal(`<h2>${it.title}</h2>${it.html()}<button class="btn" id="ok">Forstået – start</button>`, false, () => { S.seen[k] = true; save(); then && then(); });
+  const ds = it.draw();
+  document.querySelectorAll('#sheet svg.demo').forEach((sv, i) => drawStaff(sv, Object.assign({ vb: k === 'ledger' ? '0 40 360 190' : '0 30 360 190' }, ds[i] || ds[0])));
+}
+
+/* ================== Modal ================== */
+let modalDone = null, modalQueue = [];
+function modalOpen() { return document.getElementById('modal').classList.contains('show'); }
+function modal(html, noRefresh, done) {
+  const wasOpen = modalOpen();
+  document.getElementById('sheet').innerHTML = html;
+  document.getElementById('modal').classList.add('show');
+  // Åbnes et vindue oven på et andet (fx Statistik fra menuen) uden egen afslutning,
+  // beholdes det gamle vindues afslutning, så den stadig bliver kørt.
+  modalDone = done || (wasOpen ? modalDone : null);
+  const ok = document.getElementById('ok');
+  if (ok) ok.onclick = closeModal;
+}
+/* En besked, der ikke må afbryde et andet vindue (fx "Dagens mål klaret" samtidig med "Trin klaret"):
+   den venter, til de åbne vinduer er lukket. Ellers kunne den overskrive et vindue, der skal hente næste node. */
+function modalLater(html, done) { if (modalOpen()) modalQueue.push([html, done]); else modal(html, true, done); }
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+  const d = modalDone; modalDone = null; if (d) d();
+  if (!modalOpen() && modalQueue.length) { const [h, dn] = modalQueue.shift(); modal(h, true, dn); }
+}
+
+/* ================== Menu, statistik, påmindelse ================== */
+function seg(id, opts, val) {
+  return `<div class="seg" id="${id}">` + opts.map(([v, t]) => `<button data-v="${v}" class="${String(val) === String(v) ? 'on' : ''}">${t}</button>`).join('') + '</div>';
+}
+function openMenu() {
+  modal(`<h2>Menu</h2>
+    <div class="row"><span>Lyd (klaver)</span>${seg('sSound', [[1, 'Til'], [0, 'Fra']], S.sound ? 1 : 0)}</div>
+    <div class="row"><span>Svar med</span>${seg('sMode', [['piano', 'Klaver'], ['letters', 'Bogstaver']], S.mode)}</div>
+    <div class="row"><span>Dagligt mål</span>${seg('sGoal', [[10, '10'], [20, '20'], [30, '30'], [50, '50']], S.goal)}</div>
+    <div class="row"><span>Navne på tangenter</span>${seg('sLab', [[1, 'Vis'], [0, 'Skjul']], S.labels ? 1 : 0)}</div>
+    <div class="row"><span>Daglig påmindelse</span><span><input type="time" id="rt" value="${S.remind}"> <button class="btn small" id="ics">Hent</button></span></div>
+    <p id="icsInfo" style="font-size:13px;color:var(--muted)"></p>
+    <p style="font-size:13px;color:var(--muted)">"Hent" giver en kalenderfil. Åbn den, så lægger telefonens kalender en daglig alarm, der minder dig om din streak.</p>
+    <div class="row"><span>Trin</span><button class="btn ghost small" id="stageBtn">Vælg trin</button></div>
+    <div class="row" style="flex-wrap:wrap;justify-content:flex-start;gap:8px"><button class="btn ghost small" id="stBtn">Statistik</button><button class="btn ghost small" id="helpBtn">Forklaring</button><button class="btn ghost small" id="qrBtn">QR-kode</button><button class="btn ghost small" id="resetBtn">Nulstil</button></div>
+    <button class="btn" id="ok" style="margin-top:12px;width:100%">Luk</button>`, false, () => { buildAnswers(); updateUI(); });
+  const bind = (id, fn) => document.querySelectorAll('#' + id + ' button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#' + id + ' button').forEach(x => x.classList.remove('on')); b.classList.add('on'); fn(b.dataset.v); save();
+  });
+  bind('sSound', v => { S.sound = v === '1'; if (S.sound) { ensureAudio(); playCur(); } });
+  bind('sMode', v => { S.mode = v; });
+  bind('sLab', v => { S.labels = v === '1'; });
+  bind('sGoal', v => { S.goal = +v; });
+  document.getElementById('rt').onchange = e => { S.remind = e.target.value || '19:00'; save(); };
+  document.getElementById('ics').onclick = downloadIcs;
+  document.getElementById('stBtn').onclick = openStats;
+  document.getElementById('stageBtn').onclick = openStages;
+  document.getElementById('helpBtn').onclick = () => {
+    const k = S.track === 'rytme' ? rstageDef().intro : S.stage >= 8 && S.stage < FREE ? 'ks' + KS_STAGES[S.stage - 8] : S.stage >= 4 ? 'f' : 'g';
+    modalDone = null; showIntro(k, null);
+  };
+  document.getElementById('qrBtn').onclick = () => {
+    const url = 'https://claude.ai/artifact/Tp2C67GRUXfRp5L9i6pctR';
+    modal(`<h2>Åbn på telefonen</h2><div id="qrbox" style="display:flex;justify-content:center;padding:12px;background:#fff"></div>
+      <p>Scan koden med telefonens kamera.</p><p style="font-size:12px;word-break:break-all;color:var(--muted)">${url}</p>
+      <button class="btn" id="ok" style="width:100%">Luk</button>`);
+    const n = QR_ROWS.length, q = 4;
+    let d = '';
+    QR_ROWS.forEach((r, y) => { for (let x = 0; x < n; x++) if (r[x] === '1') d += `M${x + q} ${y + q}h1v1h-1z`; });
+    document.getElementById('qrbox').innerHTML = `<svg viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" width="240" height="240" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+  };
+  document.getElementById('resetBtn').onclick = () => {
+    if (confirm('Nulstil al fremgang, statistik og streak?')) { localStorage.removeItem(SKEY); location.reload(); }
+  };
+}
+/* Vælg selv trin: alle trin op til S.maxStage kan vælges. Fremgang og repetition bliver, som de er. */
+function openStages() {
+  const groups = [['G-nøgle', [0, 1, 2, 3]], ['F-nøgle', [4, 5, 6, 7]], ['Faste fortegn', [8, 9, 10, 11]], ['Frit spil', [FREE]]];
+  let html = `<h2>Vælg trin</h2><p>Gå tilbage og øv et trin, du allerede har låst op. Din fremgang og din repetition bliver gemt, og du kan altid vende tilbage til dit nyeste trin.</p>
+    <p>Rytme er et eget forløb nederst. Det kan du starte når som helst.</p>`;
+  groups.forEach(([g, list]) => {
+    html += `<div class="stgroup">${g}</div><div class="stlist">`;
+    list.forEach(i => {
+      const d = stageDef(i), locked = i > S.maxStage, here = S.track !== 'rytme' && i === S.stage;
+      const st = here ? ['now', 'Du er her'] : locked ? ['', 'Låst'] : i < S.maxStage ? ['ok', 'Klaret'] : ['now', i === FREE ? 'Åben' : 'I gang'];
+      html += `<button class="stbtn${here ? ' cur' : ''}" data-s="${i}"${locked ? ' disabled' : ''}><span><small>Trin ${i + 1}</small>${d.sub}</span><span class="st ${st[0]}">${st[1]}</span></button>`;
+    });
+    html += '</div>';
+  });
+  html += `<div class="stgroup">Rytme</div><div class="stlist">`;
+  R_STAGES.forEach((r, i) => {
+    const locked = i > S.rmax, here = S.track === 'rytme' && i === S.rstage;
+    const st = here ? ['now', 'Du er her'] : locked ? ['', 'Låst'] : i < S.rmax ? ['ok', 'Klaret'] : ['now', r.pats.some(x => rcnt(x)) ? 'I gang' : 'Ny'];
+    html += `<button class="stbtn${here ? ' cur' : ''}" data-r="${i}"${locked ? ' disabled' : ''}><span><small>Rytme · trin ${i + 1} · ${r.title}</small>${r.sub}</span><span class="st ${st[0]}">${st[1]}</span></button>`;
+  });
+  html += '</div>';
+  modal(html + `<button class="btn ghost" id="ok" style="margin-top:16px;width:100%">Luk</button>`);
+  document.querySelectorAll('#sheet .stbtn').forEach(b => b.onclick = () => {
+    clearTimeout(rTimer); rTimer = null; stopRhythm();
+    if (b.dataset.r != null) {   // rytme
+      S.track = 'rytme'; S.rstage = +b.dataset.r; rretry = []; save();
+      modalDone = rstart; closeModal(); return;
+    }
+    const i = +b.dataset.s;
+    S.track = 'tone'; S.stage = i; retry = []; save();
+    modalDone = () => introFor(i, next);   // ny node fra det valgte trin, når vinduet lukker
+    closeModal();
+  });
+}
+function openStats() {
+  const d = stageDef(S.stage);
+  let ok = 0, ba = 0; Object.values(S.stats).forEach(s => { ok += s.ok; ba += s.bad; });
+  const hard = Object.entries(S.stats).filter(([k, s]) => s.bad > 0 && !isRKey(k))
+    .map(([k, s]) => ({ it: itemOf(k), s }))
+    .sort((a, b) => (b.s.bad / (b.s.ok + b.s.bad)) - (a.s.bad / (a.s.ok + a.s.bad))).slice(0, 10);
+  const p = stageProgress(), rp = rhythmProgress(), rDue = dueKeys('r').length, tRev = Object.keys(S.rev).filter(k => !isRKey(k));
+  modal(`<h2>Statistik</h2>
+    <p>Rigtige: <b>${ok}</b> · Forkerte: <b>${ba}</b> · Træfsikkerhed: <b>${ok + ba ? Math.round(100 * ok / (ok + ba)) : 0}%</b></p>
+    <p>Dagsstreak: <b>${currentStreak()}</b> (bedste ${S.bestStreak}) · Bedste række: <b>${S.bestRow}</b></p>
+    <p>Toner: <b>${d.name}</b>${p ? ` – ${p.notes} / ${p.n} toner klaret` : ''}</p>
+    <p>Rytme: <b>${rstageDef().title}</b> – ${rp.notes} / ${rp.n} rytmer klaret${rDue ? ` · ${rDue} venter på repetition` : ''}</p>
+    <p>Repetition: <b>${dueKeys().length}</b> venter i dag · <b>${tRev.length}</b> lærte toner · <b>${tRev.filter(k => S.rev[k].box >= 3).length}</b> sidder godt (8+ dage mellem gentagelser)</p>
+    <p><b>Toner du skal øve</b></p>
+    ${hard.length ? hard.map(h => { const t = h.s.ok + h.s.bad, a = h.s.ok / t; return `<span class="tag ${a > .8 ? 'good' : a > .5 ? 'mid' : 'bad2'}">${h.it.clef === 'treble' ? 'G' : 'F'}-nøgle${h.it.ks ? ' · ' + KEYSIG[h.it.ks].name : ''} · ${noteName(h.it)} (${posDesc(h.it.pos)}) ${Math.round(100 * a)}%</span>`; }).join('') : '<p>Ingen fejl endnu</p>'}
+    <button class="btn" id="ok" style="margin-top:12px;width:100%">Luk</button>`);
+}
+function downloadIcs() {
+  const [h, m] = S.remind.split(':'), d = new Date(), pad = n => String(n).padStart(2, '0');
+  const ds = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(h)}${pad(m)}00`;
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Nodespillet//DA', 'BEGIN:VEVENT', 'UID:nodespillet-daglig@local', 'DTSTAMP:' + stamp,
+    'DTSTART:' + ds, 'RRULE:FREQ=DAILY', 'SUMMARY:Øv noder – hold din streak', 'BEGIN:VALARM', 'TRIGGER:PT0S', 'ACTION:DISPLAY',
+    'DESCRIPTION:Tid til Nodespillet. Hold din streak!', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const name = 'nodespillet-paaminnelse.ics', info = document.getElementById('icsInfo');
+  const say = t => { if (info) info.textContent = t; };
+  const manual = `Opret selv en gentagende daglig alarm kl. ${S.remind} i telefonens ur- eller kalender-app.`;
+  if (DL) {
+    // Inde på Claude-siden: siden må ikke hente filer selv, så Claude spørger brugeren og gemmer filen.
+    DL.save({ filename: name, data: ics }).then(
+      () => say(`Kalenderfilen er gemt. Åbn den, så lægger kalenderen en daglig påmindelse kl. ${S.remind}.`),
+      e => {
+        const c = e && e.code;
+        if (c === 'declined') say('Filen blev ikke gemt. Tryk på Hent igen, hvis du vil have den.');
+        else if (c === 'rate_limited') say('Vent et øjeblik, og tryk så på Hent igen.');
+        else say('Filen kunne ikke gemmes her. ' + manual);
+      });
+    return;
+  }
+  // Uden for Claude (fx på en almindelig webadresse): almindeligt download-link.
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = name;
+  try { document.body.appendChild(a); a.click(); a.remove(); } catch (e) {}
+  say('Hvis filen ikke blev hentet: ' + manual.charAt(0).toLowerCase() + manual.slice(1));
+}
+/* Downloads på Claude-siden: findes kun, når spillet kører som artifact. null = ikke tilgængelig. */
+let DL = null;
+try { if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { DL = d; }, () => {}); } catch (e) {}
+
+/* ================== Dagens stjernebillede ================== */
+/* Hver rigtig tone i dag tænder en stjerne. Der er lige så mange stjerner som det daglige mål,
+   og mønsteret er nyt hver dag (det regnes ud fra datoen, så det er ens hele dagen). */
+function seeded(str) {
+  let a = 0; for (const ch of str) a = (Math.imul(a, 31) + ch.charCodeAt(0)) | 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function drawConstellation(tc) {
+  const svg = document.getElementById('constel'); svg.innerHTML = '';
+  const n = S.goal, lit = Math.min(tc, n), rnd = seeded(today() + ':' + n), step = 100 / (n - 1);
+  const r = n <= 10 ? 3.2 : n <= 20 ? 2.6 : n <= 30 ? 2.1 : 1.6;
+  const pts = []; let y = 14 + rnd() * 32;
+  for (let i = 0; i < n; i++) {
+    y = Math.max(8, Math.min(52, y + (rnd() - .5) * 30));
+    pts.push([6 + i * step + (i && i < n - 1 ? (rnd() - .5) * step * .6 : 0), y]);
+  }
+  for (let i = 1; i < n; i++) {
+    const on = i < lit, [a, b] = [pts[i - 1], pts[i]];
+    mk(svg, 'line', on ? { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: C_AMBER, 'stroke-width': 1.2, opacity: .6 }
+                       : { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: '#4a5687', 'stroke-width': 1.2, 'stroke-dasharray': '2 3' });
+  }
+  pts.forEach(([x, y], i) => {
+    if (i < lit) {
+      if (i === lit - 1 && lit < n) mk(svg, 'circle', { cx: x, cy: y, r: r * 2.6, fill: C_AMBER, opacity: .18 });
+      mk(svg, 'circle', { cx: x, cy: y, r, fill: C_AMBER });
+    } else mk(svg, 'circle', { cx: x, cy: y, r, fill: 'none', stroke: '#7f89bb', 'stroke-width': 1.2 });
+  });
+}
+function openSky() {
+  const tc = todayCount();
+  modal(`<h2>Dagens stjernebillede</h2>
+    <p>Hver rigtig tone i dag tænder en stjerne. Når alle <b>${S.goal}</b> stjerner lyser, er dagens mål nået, og din streak vokser.</p>
+    <p>I dag har du svaret rigtigt <b>${tc}</b> ${tc === 1 ? 'gang' : 'gange'}. I morgen venter et nyt stjernebillede.</p>
+    <p style="font-size:13px;color:var(--muted)">Du kan ændre antallet af stjerner under Dagligt mål i menuen.</p>
+    <button class="btn" id="ok" style="margin-top:8px;width:100%">Luk</button>`);
+}
+
+/* ================== Knapper og start ================== */
+/* Spil den viste tone. I rytme spilles rytmen, men kun når man har svaret. */
+function playCur() {
+  if (S.track === 'rytme') { if (locked && rcur) playRhythm(rcur.d); return; }
+  if (cur) playMidi(midiOf(cur));
+}
+document.getElementById('soundBtn').onclick = () => {
+  S.sound = !S.sound; save(); if (S.sound) { ensureAudio(); playCur(); } updateUI();
+};
+document.getElementById('replay').onclick = playCur;
+document.getElementById('menuBtn').onclick = openMenu;
+document.getElementById('streakChip').onclick = openStats;
+document.getElementById('skyBtn').onclick = openSky;
+/* Tastatur på computer. B er H med b (en sort tangent), ikke H, så B virker kun, når de sorte tangenter er aktive.
+   Noder med kryds eller b foran besvares på klaveret. Ved faste fortegn tæller tasten, fordi det netop er
+   fejlen at glemme fortegnet ved nøglen, der øves. */
+document.addEventListener('keydown', e => {
+  if (modalOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (S.track === 'rytme') {   // tallene 1-4 slår felter til og fra, Enter er Tjek (eller Næste efter svar)
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= rstageDef().cells) rtoggle(n - 1);
+    else if (e.key === 'Enter') { e.preventDefault(); if (locked) next(); else rcheck(); }
+    return;
+  }
+  const k = e.key.toUpperCase(), i = LET.indexOf(k);
+  const pc = k === 'B' ? (accAllowed() ? 10 : -1) : i >= 0 ? NAT[i] : -1;
+  if (pc >= 0 && cur && (!cur.acc || cur.ks || pc === 10)) answerPc(pc);
+  else if (e.key === 'Enter' && locked) next();
+});
+
+try { if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+S.maxStage = Math.max(S.maxStage || 0, S.stage);   // ældre gemte data har kun S.stage
+migrateRep(); save();
+if (S.track === 'rytme') rstart(); else introFor(S.stage, next);
+updateUI();
+</script>
+</body>
+</html>
