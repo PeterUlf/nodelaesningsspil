@@ -145,6 +145,14 @@
   /* 6 eller 8 felter (halve slag, 3/4 eller 2 takter): smallere mellemrum, så knapperne er så brede som muligt */
   #rgrid.many button { margin: 0 2px; font-size: 16px; }
   #rgrid.many button.og { font-size: 12px; }
+  /* Akkorder: store knapper med akkordnavne, 3 pr. række (4 pr. række ved 7-8 valg), højst 2 rækker */
+  #chordAns { display: none; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  #chordAns.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #chordAns button { min-height: 54px; padding: 0 4px; border: 0; border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); font-family: inherit; font-size: 18px; font-weight: 600; cursor: pointer; transition: background .12s; }
+  #chordAns.c4 button { font-size: 16px; }
+  #chordAns button:active { background: #24305a; }
+  #chordAns button.ok { background: var(--ok); color: var(--bg); box-shadow: none; }
+  #chordAns button.bad { background: var(--bad); color: var(--bg); box-shadow: none; }
   #rhythmAns { display: none; }
   #rhythmAns .btn { width: 100%; }
   #rhythmAns .btn:disabled { opacity: .45; cursor: default; }
@@ -159,7 +167,7 @@
     <button class="icon" id="soundBtn" aria-label="Lyd til/fra"></button>
     <button class="icon" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg></button>
   </header>
-  <nav id="tracks" aria-label="Vælg øvelse"><button data-t="tone">Toner</button><button data-t="rytme">Rytme</button></nav>
+  <nav id="tracks" aria-label="Vælg øvelse"><button data-t="tone">Toner</button><button data-t="rytme">Rytme</button><button data-t="akkord">Akkorder</button></nav>
   <section id="mission">
     <div>
       <div class="mlabel" id="stageNo"></div>
@@ -190,6 +198,7 @@
       <div class="lrow" id="accRow"></div>
       <div class="lrow" id="letterRow"></div>
     </div>
+    <div id="chordAns"></div>
     <div id="rhythmAns"><button class="btn" id="checkBtn" disabled>Tjek</button></div>
   </div>
 </div>
@@ -289,7 +298,7 @@ function stageDef(s) {
 
 /* ================== Tilstand og lagring ================== */
 const SKEY = 'nodespil.v1';
-let S = { goal: 20, stage: 0, maxStage: 0, track: 'tone', rstage: 0, rmax: 0, rver: 0, stats: {}, seen: {}, rev: {}, bestRow: 0, last: null, streak: 0, bestStreak: 0, countDay: null, countToday: 0,
+let S = { goal: 20, stage: 0, maxStage: 0, track: 'tone', rstage: 0, rmax: 0, rver: 0, astage: 0, amax: 0, adone: false, stats: {}, seen: {}, rev: {}, bestRow: 0, last: null, streak: 0, bestStreak: 0, countDay: null, countToday: 0,
           sound: false, mode: 'piano', labels: true, remind: '19:00' };
 try { Object.assign(S, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
 function save() { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} }
@@ -309,9 +318,11 @@ const REP_DAYS = [1, 2, 4, 8, 16, 30];   // dage til næste repetition for hver 
 function itemOf(k) { const [clef, pos, acc, ks] = k.split(':'), it = { clef, pos: +pos, acc: +acc }; if (ks) it.ks = ks; return it; }
 function isDue(k) { return !!S.rev[k] && S.rev[k].due <= today(); }
 /* Rytmer har nøgler som 'r:4-2-2'. De deler S.stats og S.rev med tonerne, men holdes adskilt:
-   dueKeys() giver toner, dueKeys('r') giver rytmer. */
+   dueKeys() giver toner, dueKeys('r') giver rytmer. Akkorder har nøgler som 'a:C:0' (akkord:omvending) og
+   holdes adskilt på samme måde: dueKeys('a'). */
 function isRKey(k) { return k.startsWith('r:'); }
-function dueKeys(kind) { const r = kind === 'r'; return Object.keys(S.rev).filter(k => isDue(k) && isRKey(k) === r); }
+function keyKind(k) { return k.startsWith('r:') ? 'r' : k.startsWith('a:') ? 'a' : 't'; }
+function dueKeys(kind) { const kd = kind === 'r' || kind === 'a' ? kind : 't'; return Object.keys(S.rev).filter(k => isDue(k) && keyKind(k) === kd); }
 function learnRep(k) { if (!S.rev[k]) S.rev[k] = { box: 0, due: addDays(REP_DAYS[0]) }; }
 function updateRep(k, right) {
   const r = S.rev[k]; if (!r) return;
@@ -377,6 +388,7 @@ function drawStaff(svg, o) {
     const k = KEYSIG[o.ks], sh = o.clef === 'bass' ? -2 : 0;
     KS_POS[k.acc].slice(0, k.n).forEach((q, i) => drawAcc(svg, 84 + i * 16, yFor(q + sh), k.acc, o.ksColor || C_INK));
   }
+  if (o.chord) { drawChordAt(svg, o.chord, NX, o.color || C_INK, o.labels); return; }   // akkord: flere noder (se drawChordAt)
   if (o.pos == null) return;
   const p = o.pos, y = yFor(p), col = o.color || C_INK;
   const lg = q => mk(svg, 'line', { x1: NX - 20, x2: NX + 20, y1: yFor(q), y2: yFor(q), stroke: C_STAFF, 'stroke-width': 1.4 });
@@ -389,6 +401,26 @@ function drawStaff(svg, o) {
   if (o.label) mk(svg, 'text', { x: NX + 34, y: y + 6, 'font-size': 20, 'font-weight': 700, fill: C_AMBER }, o.label);
 }
 
+/* En akkord: noderne ligger oven på hinanden på samme sted (cx). notes = [{pos, acc}], nederste først.
+   Treklange og septimakkorder i terts-lag har aldrig toner i nabopladser (sekunder), så alle hoveder kan stå
+   lodret over hinanden; et fortegn pr. akkord står lige foran sin node. Én fælles hals: på højre side opad, hvis
+   den node, der ligger længst fra midterlinjen, ligger under den (som en enkelt node), ellers på venstre side nedad.
+   labels (valgfri): nodenavne, der skrives i ravgult til højre for hver node. */
+function drawChordAt(svg, notes, cx, col, labels) {
+  const ps = notes.map(n => n.pos), lo = Math.min(...ps), hi = Math.max(...ps);
+  const lg = q => mk(svg, 'line', { x1: cx - 20, x2: cx + 20, y1: yFor(q), y2: yFor(q), stroke: C_STAFF, 'stroke-width': 1.4 });
+  if (lo <= -2) for (let q = -2; q >= lo; q -= 2) lg(q);
+  if (hi >= 10) for (let q = 10; q <= hi; q += 2) lg(q);
+  notes.forEach((n, i) => {
+    const y = yFor(n.pos);
+    drawAcc(svg, cx - 28, y, n.acc, col);
+    mk(svg, 'ellipse', { cx, cy: y, rx: 10, ry: 7.4, fill: col, transform: `rotate(-20 ${cx} ${y})` });
+    if (labels) mk(svg, 'text', { x: cx + 22, y: y + 5, 'font-size': 14, 'font-weight': 700, fill: C_AMBER }, labels[i]);
+  });
+  const far = ps.reduce((b, p) => Math.abs(p - 4) >= Math.abs(b - 4) ? p : b, ps[0]), up = far < 4;
+  mk(svg, 'line', { x1: up ? cx + 9 : cx - 9, x2: up ? cx + 9 : cx - 9, y1: yFor(up ? lo : hi), y2: yFor(up ? hi : lo) + (up ? -46 : 46), stroke: col, 'stroke-width': 2 });
+}
+
 /* ================== Lyd (klaver via Web Audio) ================== */
 let AC = null;
 function ensureAudio() {
@@ -399,17 +431,18 @@ function ensureAudio() {
   return AC;
 }
 /* dur (valgfri, sekunder): tonen dæmpes efter dur, så en rytme kan høres med rigtige nodelængder. Uden dur klinger den ud. */
-function playMidi(m, dur) {
+/* vol (valgfri): styrke i stedet for 0,32; en akkord spiller hver node svagere, så summen ikke overstyrer. */
+function playMidi(m, dur, vol) {
   const ac = ensureAudio(); if (!ac) return;
-  const f = 440 * Math.pow(2, (m - 69) / 12), t = ac.currentTime;
-  const master = ac.createGain(); master.gain.value = 0.32;
+  const f = 440 * Math.pow(2, (m - 69) / 12), t = ac.currentTime, v = vol || 0.32;
+  const master = ac.createGain(); master.gain.value = v;
   const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = Math.min(9000, 1800 + f * 4);
   master.connect(lp); lp.connect(ac.destination);
   const amps = [1, .55, .32, .2, .12, .07, .04];
   let len = Math.max(1.2, 3.2 - (m - 48) * 0.03);
   if (dur) {
     len = Math.min(len, dur);
-    master.gain.setValueAtTime(0.32, t + Math.max(0.01, len - 0.06));
+    master.gain.setValueAtTime(v, t + Math.max(0.01, len - 0.06));
     master.gain.linearRampToValueAtTime(0.0001, t + len);
   }
   amps.forEach((a, i) => {
@@ -426,21 +459,22 @@ function playMidi(m, dur) {
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
   n.buffer = buf; const ng = ac.createGain(); ng.gain.value = 0.12; n.connect(ng); ng.connect(master); n.start(t);
 }
-['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (S.sound) ensureAudio(); }, { passive: true }));
+let userActed = false;   // akkorder spilles først efter en brugerbevægelse (lyd/CLAUDE.md)
+['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { userActed = true; if (S.sound) ensureAudio(); }, { passive: true }));
 
 /* ================== Spil-logik ================== */
 let cur = null, locked = false, row = 0, retry = [], lastKey = null, accPick = 0;
 /* Øverunde på et ældre trin (S.stage < S.maxStage): når hver tone i trinnets need er svaret rigtigt én gang
    i runden, går spillet videre til næste trin. Runden huskes kun, mens siden er åben. */
 let practice = new Set();
-function practicing() { return S.track !== 'rytme' && S.stage < S.maxStage && S.stage < FREE; }
+function practicing() { return S.track === 'tone' && S.stage < S.maxStage && S.stage < FREE; }
 function practiceLeft(it) { return practicing() && !practice.has(key(it)); }
 /* Videre til næste node efter et svar. Timeren glemmes, hvis noden allerede er skiftet (fx Enter eller nyt trin). */
 let toneTimer = null;
 function advanceLater(ms, fn) {
   clearTimeout(toneTimer);
   const shown = cur;
-  toneTimer = setTimeout(() => { toneTimer = null; if (cur === shown && locked && S.track !== 'rytme') fn(); }, ms);
+  toneTimer = setTimeout(() => { toneTimer = null; if (cur === shown && locked && S.track === 'tone') fn(); }, ms);
 }
 
 function cnt(it) { return (S.stats[key(it)] || {}).ok || 0; }
@@ -472,7 +506,8 @@ function pick() {
 }
 
 function next() {
-  if (S.track === 'rytme') { rnext(); return; }   // alle kald til next() virker i begge forløb
+  if (S.track === 'rytme') { rnext(); return; }   // alle kald til next() virker i alle forløb
+  if (S.track === 'akkord') { anext(); return; }
   const el = document.getElementById('feedback'); el.textContent = ''; el.style.color = '';
   document.getElementById('nextBtn').style.display = 'none';
   cur = pick(); lastKey = key(cur); locked = false; accPick = 0;
@@ -488,19 +523,24 @@ function next() {
 
 function updateUI() {
   document.querySelectorAll('#tracks button').forEach(b => b.classList.toggle('on', b.dataset.t === S.track));
-  const rytme = S.track === 'rytme';
-  const d = rytme ? rstageDef() : stageDef(S.stage), p = rytme ? rhythmProgress() : stageProgress();
+  const rytme = S.track === 'rytme', akk = S.track === 'akkord';
+  const d = rytme ? rstageDef() : akk ? astageDef() : stageDef(S.stage), p = rytme ? rhythmProgress() : akk ? aprogress() : stageProgress();
   document.getElementById('stageNo').textContent = rytme
     ? `Rytme · trin ${Math.min(S.rstage, R_FREE) + 1}${S.rstage < S.rmax ? ' · klaret' : ''}`
+    : akk ? `Akkorder ${S.astage + 1}/${A_STAGES.length}${apracticing() ? ' · øvning' : S.adone && S.astage === A_LAST ? ' · klaret' : ''}`
     : `Trin ${Math.min(S.stage, FREE) + 1} af ${FREE + 1}${S.stage < S.maxStage ? ' · øvning' : ''}`;
   document.getElementById('stageTitle').textContent = d.title;
   document.getElementById('stageSub').textContent = d.sub;
-  if (!rytme && p && practicing()) {   // øverunde på et ældre trin: vis rundens fremgang
+  if (akk && p && apracticing()) {   // øverunde på et ældre akkordtrin
+    const done = d.need.filter(c => around.has(akey(c))).length;
+    document.getElementById('stageCount').textContent = `${done} / ${p.n} akkorder øvet`;
+    document.getElementById('barFill').style.width = (100 * done / p.n) + '%';
+  } else if (!rytme && !akk && p && practicing()) {   // øverunde på et ældre trin: vis rundens fremgang
     const done = stageDef(S.stage).need.filter(it => practice.has(key(it))).length;
     document.getElementById('stageCount').textContent = `${done} / ${p.n} toner øvet`;
     document.getElementById('barFill').style.width = (100 * done / p.n) + '%';
   } else {
-    document.getElementById('stageCount').textContent = p ? `${p.notes} / ${p.n} ${rytme ? 'rytmer' : 'toner'} klaret` : '';
+    document.getElementById('stageCount').textContent = p ? `${p.notes} / ${p.n} ${rytme ? 'rytmer' : akk ? 'akkorder' : 'toner'} klaret` : '';
     document.getElementById('barFill').style.width = p ? (100 * p.done / p.total) + '%' : '100%';
   }
   document.getElementById('rowInfo').textContent = `Række: ${row} (bedste ${S.bestRow})`;
@@ -515,15 +555,15 @@ function updateUI() {
     : '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 9.5l4 5M21 9.5l-4 5"/></svg>';
   const rp = document.getElementById('replay');   // i rytme kun efter svar: rytmen må ikke høres, før man har svaret
   rp.style.display = S.sound && (!rytme || locked) ? '' : 'none';
-  rp.setAttribute('aria-label', rytme ? 'Afspil rytmen igen' : 'Afspil tonen igen');
+  rp.setAttribute('aria-label', rytme ? 'Afspil rytmen igen' : akk ? 'Afspil akkorden igen' : 'Afspil tonen igen');
   const n = document.getElementById('nudge'), cs = currentStreak();
   n.className = '';
   if (S.last === today()) { n.className = 'done'; n.textContent = `Dagens mål er klaret. Streak: ${cs} ${cs === 1 ? 'dag' : 'dage'}. Du kan spille videre, så meget du vil.`; }
   else if (S.last === yesterday() && S.streak > 0) n.textContent = `Du har en streak på ${S.streak} ${S.streak === 1 ? 'dag' : 'dage'} – svar rigtigt ${S.goal} gange i dag for at holde den!`;
   else if (S.last) n.textContent = 'Ny start i dag! Svar rigtigt ' + S.goal + ' gange for at starte en ny streak.';
   else n.textContent = `Svar rigtigt ${S.goal} gange hver dag for at bygge en streak.`;
-  const rc = dueKeys(rytme ? 'r' : 't').length;
-  if (rc) n.textContent += ` ${rc} ${rytme ? (rc === 1 ? 'rytme venter' : 'rytmer venter') : (rc === 1 ? 'tone venter' : 'toner venter')} på repetition.`;
+  const rc = dueKeys(rytme ? 'r' : akk ? 'a' : 't').length;
+  if (rc) n.textContent += ` ${rc} ${rytme ? (rc === 1 ? 'rytme venter' : 'rytmer venter') : akk ? (rc === 1 ? 'akkord venter' : 'akkorder venter') : (rc === 1 ? 'tone venter' : 'toner venter')} på repetition.`;
 }
 
 /* ---- svar ---- */
@@ -532,10 +572,11 @@ function accAllowed() { return stageDef(S.stage).acc || !!(cur && cur.acc); }
 
 function buildAnswers() {
   const piano = document.getElementById('piano'), letters = document.getElementById('letters');
-  const rytme = S.track === 'rytme';
+  const rytme = S.track === 'rytme', akk = S.track === 'akkord';
   document.getElementById('rhythmAns').style.display = rytme ? 'block' : 'none';
   document.getElementById('rgrid').style.display = rytme ? 'grid' : 'none';
-  if (rytme) { piano.style.display = 'none'; letters.style.display = 'none'; return; }   // felterne bygges i rnext()
+  document.getElementById('chordAns').style.display = akk ? 'grid' : 'none';   // knapperne bygges i anext()
+  if (rytme || akk) { piano.style.display = 'none'; letters.style.display = 'none'; return; }   // felterne bygges i rnext()
   piano.style.display = S.mode === 'piano' ? '' : 'none';
   letters.style.display = S.mode === 'piano' ? 'none' : 'block';
   if (S.mode === 'piano') {
@@ -939,6 +980,173 @@ function rstageClear() {
     : `<h2>Rytmetrin klaret</h2><p>Alle rytmer er rigtige 3 gange. Næste: <b>${rstageDef().name}</b>.</p><button class="btn" id="ok">Videre</button>`, rstart);
 }
 
+/* ================== Akkorder ==================
+   Et tredje forløb ved siden af tonerne og rytmen (S.track = 'akkord', S.astage, S.amax, S.adone). Man ser en
+   akkord skrevet på nodelinjerne (G-nøgle) og trykker på dens navn. Svaret er altid akkordens navn, ikke
+   omvendingen. En akkord er en nøgle i A_CH (id) plus en omvending inv (0 = grundstilling, 1 = 1. omvending, 2 = 2. omvending).
+   Tonerne står skrevet med rigtig stavemåde: [bogstav-nr. 0-6 for C D E F G A H, fortegn]. Nodernes plads på linjerne
+   regnes ud fra stavemåden (chordOf): den nederste tone ligger i 4. oktav (C4 til H4), og de andre kommer ovenpå, så
+   en treklang i grundstilling altid er tre toner på linjer eller tre i mellemrum (terts-lag).
+   Nøgler i S.stats/S.rev: 'a:G:1' = G-dur i 1. omvending (se keyKind). 3 rigtige pr. akkord/omvending klarer et trin
+   (A_STAGES[i].need), trin der er klaret, øves én runde (around) og går så videre. Efter det sidste trin (S.adone)
+   bliver man i det og kan blive ved. Lyd: akkorden spilles med alle toner på én gang, når den vises, og med "afspil igen". */
+const A_CH = {
+  C:  { name: 'C-dur', t: [[0, 0], [2, 0], [4, 0]] },   F:  { name: 'F-dur', t: [[3, 0], [5, 0], [0, 0]] },
+  G:  { name: 'G-dur', t: [[4, 0], [6, 0], [1, 0]] },   D:  { name: 'D-dur', t: [[1, 0], [3, 1], [5, 0]] },
+  A:  { name: 'A-dur', t: [[5, 0], [0, 1], [2, 0]] },   B:  { name: 'B-dur', t: [[6, -1], [1, 0], [3, 0]] },
+  dm: { name: 'd-mol', t: [[1, 0], [3, 0], [5, 0]] },   em: { name: 'e-mol', t: [[2, 0], [4, 0], [6, 0]] },
+  am: { name: 'a-mol', t: [[5, 0], [0, 0], [2, 0]] },   hm: { name: 'h-mol', t: [[6, 0], [1, 0], [3, 1]] },
+  gm: { name: 'g-mol', t: [[4, 0], [6, -1], [1, 0]] },
+  C7: { name: 'C7', t: [[0, 0], [2, 0], [4, 0], [6, -1]] },  F7: { name: 'F7', t: [[3, 0], [5, 0], [0, 0], [2, -1]] },
+  G7: { name: 'G7', t: [[4, 0], [6, 0], [1, 0], [3, 0]] },  D7: { name: 'D7', t: [[1, 0], [3, 1], [5, 0], [0, 0]] }
+};
+const A_ORDER = ['C', 'F', 'G', 'dm', 'em', 'am', 'D', 'A', 'B', 'hm', 'gm', 'C7', 'F7', 'G7', 'D7'];   // rækkefølgen på svarknapperne
+const AINV = ['Grundstilling', '1. omvending', '2. omvending'];
+const ai = (ids, invs) => ids.flatMap(id => invs.map(inv => ({ id, inv })));
+const A_SIX = ['C', 'F', 'G', 'dm', 'em', 'am'];
+/* ids = akkorder på svarknapperne i trinnet. need = skal rigtigt 3 gange, extra = blandes ind (som tonernes extra). */
+const A_STAGES = [
+  { title: 'Treklange', sub: 'Dur på de hvide tangenter', name: 'Akkorder: dur-treklange', intro: 'a1',
+    ids: ['C', 'F', 'G'], need: ai(['C', 'F', 'G'], [0]), extra: [] },
+  { title: 'Dur og mol', sub: 'Alle treklange på de hvide tangenter', name: 'Akkorder: dur og mol', intro: 'a2',
+    ids: A_SIX, need: ai(['dm', 'em', 'am'], [0]), extra: ai(['C', 'F', 'G'], [0]) },
+  { title: 'Omvendinger 1', sub: 'Dur-akkorder i anden rækkefølge', name: 'Akkorder: omvendinger af dur', intro: 'a3', inv: true,
+    ids: ['C', 'F', 'G'], need: ai(['C', 'F', 'G'], [1, 2]), extra: ai(['C', 'F', 'G'], [0]) },
+  { title: 'Omvendinger 2', sub: 'Dur og mol i alle stillinger', name: 'Akkorder: omvendinger af dur og mol', intro: 'a4', inv: true,
+    ids: A_SIX, need: ai(['dm', 'em', 'am'], [1, 2]), extra: [...ai(['C', 'F', 'G'], [1, 2]), ...ai(A_SIX, [0])] },
+  { title: 'Kryds og b', sub: 'D-dur, A-dur, B-dur, h-mol og g-mol', name: 'Akkorder: med ♯ og ♭', intro: 'a5',
+    ids: ['D', 'A', 'B', 'hm', 'gm'], need: ai(['D', 'A', 'B', 'hm', 'gm'], [0]), extra: [] },
+  { title: 'Septimakkorder', sub: 'Fire toner: G7, C7, F7 og D7', name: 'Akkorder: dominantseptim', intro: 'a6',
+    ids: ['C', 'G', 'C7', 'F7', 'G7', 'D7'], need: ai(['C7', 'F7', 'G7', 'D7'], [0]), extra: ai(['C', 'G'], [0]) }
+];
+const A_LAST = A_STAGES.length - 1;
+let acur = null, aretry = [], aLast = null, around = new Set(), aTimer = null, aThen = null;
+function akey(c) { return 'a:' + c.id + ':' + c.inv; }
+function chordFromKey(k) { const [, id, inv] = k.split(':'); return A_CH[id] && +inv >= 0 && +inv < 3 ? chordOf(id, +inv) : null; }
+/* Noderne (pos, fortegn), navne nedefra og navn for en akkord i en omvending */
+function chordOf(id, inv) {
+  const def = A_CH[id], order = def.t.slice(inv).concat(def.t.slice(0, inv)), notes = [];
+  let d = 0;
+  order.forEach(([l, a], i) => {
+    d = i === 0 ? 28 + l : d + (((l - d % 7) + 7) % 7 || 7);   // nederste tone i 4. oktav, de andre den nærmeste tone med bogstavet oven over
+    notes.push({ pos: d - BASE.treble, acc: a });
+  });
+  return { id, inv, name: def.name, notes, names: notes.map(n => noteName({ clef: 'treble', pos: n.pos, acc: n.acc })) };
+}
+function chordText(c) { return c.name + (c.inv ? ', ' + AINV[c.inv] : '') + ' (' + c.names.join(' ') + ')'; }
+function astageDef() { return A_STAGES[Math.min(S.astage, A_LAST)]; }
+function apracticing() { return S.track === 'akkord' && S.astage < S.amax; }
+function acnt(c) { return (S.stats[akey(c)] || {}).ok || 0; }
+function abad(c) { return (S.stats[akey(c)] || {}).bad || 0; }
+function aprogress() {
+  const st = astageDef(); let done = 0;
+  st.need.forEach(c => done += Math.min(acnt(c), GOAL));
+  return { done, total: st.need.length * GOAL, notes: st.need.filter(c => acnt(c) >= GOAL).length, n: st.need.length };
+}
+function playChord(c) {   // alle toner på én gang, højst ca. 2,5 s; hver tone svagere, så summen ikke overstyrer
+  c.notes.forEach(n => playMidi(midiOf({ clef: 'treble', pos: n.pos, acc: n.acc }), 2.5, 0.32 / Math.sqrt(c.notes.length)));
+}
+function apick() {
+  const st = astageDef();
+  for (const r of aretry) r.wait--;
+  const due = aretry.findIndex(r => r.wait <= 0 && akey(r.c) !== aLast);
+  if (due >= 0) return aretry.splice(due, 1)[0].c;
+  // Akkorder fra alle trin, der skal repeteres i dag, blandes ind (ca. 4 ud af 10).
+  const reps = dueKeys('a').filter(k => k !== aLast && chordFromKey(k));
+  if (reps.length && Math.random() < 0.4) return chordFromKey(reps[Math.floor(Math.random() * reps.length)]);
+  const older = S.astage < S.amax, cand = [];
+  st.need.forEach(x => { const c = chordOf(x.id, x.inv); cand.push([c, acnt(c) < GOAL ? 4 - acnt(c) + 0.5 * abad(c) : older && !around.has(akey(c)) ? 3 : 1]); });
+  st.extra.forEach(x => { const c = chordOf(x.id, x.inv); cand.push([c, 0.6 + 0.3 * abad(c)]); });
+  const pool = cand.filter(c => akey(c[0]) !== aLast), list = pool.length ? pool : cand;
+  let sum = 0; list.forEach(c => sum += c[1]);
+  let r = Math.random() * sum;
+  for (const c of list) { r -= c[1]; if (r <= 0) return c[0]; }
+  return list[list.length - 1][0];
+}
+function astart() {   // et akkordtrin startes: ved opstart, efter "Akkordtrin klaret" og når et trin vælges
+  around = new Set();
+  const k = astageDef().intro;
+  if (k && !S.seen[k]) showIntro(k, next); else next();
+}
+function anext() {
+  if (S.track !== 'akkord') { next(); return; }
+  clearTimeout(aTimer); aTimer = null; aThen = null;
+  const el = document.getElementById('feedback'); el.textContent = ''; el.style.color = '';
+  document.getElementById('nextBtn').style.display = 'none';
+  const c = apick(); acur = c; aLast = akey(c); locked = false;
+  c.review = isDue(aLast);
+  document.getElementById('question').innerHTML = (c.review ? '<span class="rep">Repetition</span>' : '')
+    + 'Hvilken akkord er det?' + (astageDef().inv ? '<small>Tonerne kan stå i en anden rækkefølge</small>' : '');
+  const sv = document.getElementById('staff');
+  drawStaff(sv, { clef: 'treble', chord: c.notes, stars: true });
+  sv.classList.remove('fade'); void sv.getBoundingClientRect(); sv.classList.add('fade');
+  buildAnswers(); buildChordAnswers(c); updateUI();
+  if (S.sound && userActed) setTimeout(() => { if (acur === c && S.track === 'akkord') playChord(c); }, 150);
+}
+/* Svarknapperne: akkorderne i trinnet plus den viste akkord, hvis den er en repetition fra et andet trin (højst 8). */
+function buildChordAnswers(c) {
+  const el = document.getElementById('chordAns'), ids = A_ORDER.filter(id => astageDef().ids.includes(id) || id === c.id);
+  el.className = ids.length === 4 || ids.length > 6 ? 'c4' : ''; el.innerHTML = '';
+  ids.forEach(id => {
+    const b = document.createElement('button'); b.textContent = A_CH[id].name; b.dataset.id = id;
+    b.onclick = () => answerChord(id);
+    el.appendChild(b);
+  });
+}
+function answerChord(id) {
+  if (locked || S.track !== 'akkord' || !acur) return;
+  locked = true;
+  const c = acur, k = akey(c), right = id === c.id, st = astageDef();
+  const s = S.stats[k] || (S.stats[k] = { ok: 0, bad: 0 }), fb = document.getElementById('feedback');
+  [...document.getElementById('chordAns').children].forEach(b => {
+    if (b.dataset.id === c.id) b.classList.add('ok'); else if (b.dataset.id === id) b.classList.add('bad');
+  });
+  drawStaff(document.getElementById('staff'), { clef: 'treble', chord: c.notes, stars: true, color: right ? C_OK : C_BAD, labels: c.names });
+  if (right) {
+    s.ok++; row++; if (row > S.bestRow) S.bestRow = row;
+    updateRep(k, true); if (s.ok >= GOAL) learnRep(k);
+    if (apracticing()) around.add(k);
+    fb.style.color = C_OK; fb.textContent = 'Rigtigt! ' + chordText(c);
+    countDay(); save(); updateUI();
+    // Nyeste trin: videre, når alle akkorder er rigtige 3 gange. Ældre trin: videre efter en øverunde.
+    const p = aprogress();
+    let then = anext;
+    if (S.astage >= S.amax) { if (!S.adone && p.done >= p.total) then = aClear; }
+    else if (st.need.every(x => around.has(akey(x)))) then = aPracticeClear;
+    aAdvance(700, then);
+  } else {
+    s.bad++; row = 0; aretry.push({ c, wait: 3 }); updateRep(k, false);
+    fb.style.color = C_BAD; fb.textContent = 'Det var ' + chordText(c);
+    save(); updateUI();
+    aAdvance(2000, anext);   // tid til at læse det rigtige svar
+  }
+}
+/* Videre efter et svar. Timeren glemmes, hvis akkorden er skiftet (Enter) eller man er gået til et andet forløb. */
+function aAdvance(ms, fn) {
+  clearTimeout(aTimer); aThen = fn;
+  const shown = acur;
+  aTimer = setTimeout(() => { aTimer = null; aThen = null; if (acur === shown && locked && S.track === 'akkord') fn(); }, ms);
+}
+function askip() {   // Enter efter svar: videre med det samme
+  if (!locked) return;
+  const f = aTimer ? aThen : anext;
+  clearTimeout(aTimer); aTimer = null; aThen = null; f();
+}
+function aClear() {   // nyeste trin klaret
+  aretry = [];
+  if (S.astage >= A_LAST) {
+    S.adone = true; save(); updateUI();
+    modalLater(`<h2>Alle akkordtrin klaret</h2><p>Du kan kende alle akkorderne i spillet. Bliv ved med at øve: de kommer igen efter 1, 2, 4, 8, 16 og 30 dage. Du kan også gå tilbage til et ældre trin under "Vælg trin".</p><button class="btn" id="ok">Videre</button>`, anext);
+    return;
+  }
+  S.astage++; S.amax = Math.max(S.amax, S.astage); save(); updateUI();
+  modalLater(`<h2>Akkordtrin klaret</h2><p>Alle akkorder er rigtige 3 gange. Næste: <b>${astageDef().name}</b>.</p><button class="btn" id="ok">Videre</button>`, astart);
+}
+function aPracticeClear() {   // øverunden på et ældre trin er færdig
+  aretry = []; S.astage++; save(); updateUI();
+  modalLater(`<h2>Trin øvet</h2><p>Du har svaret rigtigt på alle akkorder i trinnet. Næste: <b>${astageDef().name}</b>.</p><button class="btn" id="ok">Videre</button>`, astart);
+}
+
 /* ================== Forklaringer ================== */
 function demo(o, vb) { return `<svg class="demo" id="demo${demo.n = (demo.n || 0) + 1}" viewBox="${vb || '0 40 360 150'}"></svg>`; }
 /* Faste tegninger til rytme-forklaringerne. Klassen er rdemo (ikke demo), så showIntro ikke tegner dem om.
@@ -955,6 +1163,19 @@ function rdLabel(p, y, name, val) {   // navn (gråt) og værdi (ravgul) ude til
   mk(p, 'text', { x: 322, y: y + 14, 'text-anchor': 'end', 'font-size': 14, 'font-weight': 600, fill: C_AMBER }, val);
 }
 function rdText(p, x, y, t, fs) { mk(p, 'text', { x, y, 'text-anchor': 'middle', 'font-size': fs || 11, fill: C_MUTED }, t); }
+/* Faste tegninger til akkord-forklaringerne (klassen rdemo, se rdemo). items = [id, omvending, x, navn, undertekst]:
+   hver akkord står på sit x, med nodenavnene i ravgult og navn og tekst under nodesystemet. */
+function ademo(label, items) {
+  return rdemo('0 50 360 165', label, sv => {
+    drawStaff(sv, { clef: 'treble' });
+    items.forEach(([id, inv, x, cap, sub]) => {
+      const c = chordOf(id, inv);
+      drawChordAt(sv, c.notes, x, C_INK, c.names);
+      mk(sv, 'text', { x, y: 188, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 600, fill: C_AMBER }, cap);
+      rdText(sv, x, 203, sub, 11);
+    });
+  });
+}
 const INTROS = {
   g: { title: 'Velkommen! Sådan læser du noder',
     html: () => `<p>Noder står på <b>5 linjer</b>. Nøglen først på linjerne fortæller, hvilke toner linjerne har.</p>
@@ -1073,6 +1294,38 @@ const INTROS = {
       <p>Kig på taktarten først, og læs over rytmen, om hvert felt er et slag eller et halvt slag.</p>
       <p>Frit spil har ingen ende. Øv, så længe du har lyst.</p>`,
     draw: () => [] },
+  a1: { title: 'Akkorder: treklange',
+    html: () => `<p>En <b>akkord</b> er flere toner, der klinger på samme tid. Den første slags hedder en <b>treklang</b>: tre toner stablet oven på hinanden med én tone imellem.</p>
+      ${ademo('C-dur og G-dur skrevet som tre noder oven på hinanden.', [['C', 0, 150, 'C-dur', 'grundtone C'], ['G', 0, 255, 'G-dur', 'grundtone G']])}
+      <p>På nodelinjerne står de tre noder <b>alle på linjer</b> eller <b>alle i mellemrum</b>. Den nederste tone er <b>grundtonen</b>, og den giver akkorden dens navn.</p>
+      <p>Her er det <b>dur-akkorder</b>: de klinger lyse og åbne. Du skal sige, hvad akkorden hedder. Med lyd tændt hører du den, når den vises.</p>`,
+    draw: () => [] },
+  a2: { title: 'Dur og mol',
+    html: () => `<p>En treklang er enten <b>dur</b> eller <b>mol</b>. Dur klinger lyst, mol klinger mørkt. Forskellen er den nederste afstand: i dur er den lidt større (stor terts), i mol lidt mindre (lille terts).</p>
+      ${ademo('C-dur og a-mol skrevet som tre noder oven på hinanden.', [['C', 0, 150, 'C-dur', 'lys klang'], ['am', 0, 255, 'a-mol', 'mørk klang']])}
+      <p>På de hvide tangenter er <b>C, F og G</b> dur og <b>d, e og a</b> mol. Mol-akkorder skrives med lille bogstav: <b>d-mol, e-mol, a-mol</b>.</p>
+      <p>Den sidste hvide treklang, H D F, er hverken dur eller mol (den er formindsket). Den er ikke med her.</p>`,
+    draw: () => [] },
+  a3: { title: 'Omvendinger',
+    html: () => `<p>Tonerne i en akkord må gerne stå i en anden rækkefølge. Så hedder akkorden stadig det samme. Man flytter den nederste tone en oktav op: C E G bliver <b>E G C</b> (1. omvending), og igen: <b>G C E</b> (2. omvending).</p>
+      ${ademo('C-dur i grundstilling, 1. omvending og 2. omvending.', [['C', 0, 125, 'C-dur', 'Grundstilling'], ['C', 1, 215, 'C-dur', '1. omvending'], ['C', 2, 305, 'C-dur', '2. omvending']])}
+      <p>Sådan finder du grundtonen: led efter <b>kvarten</b>: de to noder, der ligger længere fra hinanden end de andre. Den ene står på en linje, den anden i et mellemrum. Den <b>øverste</b> af de to er grundtonen.</p>`,
+    draw: () => [] },
+  a4: { title: 'Omvendinger af mol',
+    html: () => `<p>Nu kommer mol-akkorderne også i omvendinger. Reglen er den samme: find kvarten, og den øverste tone i den er grundtonen.</p>
+      ${ademo('a-mol i 1. omvending og d-mol i 2. omvending.', [['am', 1, 150, 'a-mol', '1. omvending'], ['dm', 2, 255, 'd-mol', '2. omvending']])}
+      <p>Her er C E A en omvending af A C E, og A D F en omvending af D F A. Spørg dig selv: hvilken tone er grundtonen, og er akkorden dur eller mol?</p>`,
+    draw: () => [] },
+  a5: { title: 'Akkorder med kryds og b',
+    html: () => `<p>Nogle akkorder har en tone med <b>kryds (♯)</b> eller <b>b (♭)</b>. Tegnet står lige foran noden, ligesom ved enkelte toner.</p>
+      ${ademo('D-dur, B-dur og h-mol, hver med én node med fortegn.', [['D', 0, 125, 'D-dur', 'F får kryds'], ['B', 0, 215, 'B-dur', 'B er H med b'], ['hm', 0, 305, 'h-mol', 'F får kryds']])}
+      <p><b>D-dur</b> er D Fis A, og <b>A-dur</b> er A Cis E. <b>B-dur</b> er B D F. <b>h-mol</b> er H D Fis, og <b>g-mol</b> er G B D. Navnet kommer stadig af grundtonen, og dur klinger lyst, mol mørkt.</p>`,
+    draw: () => [] },
+  a6: { title: 'Septimakkorder',
+    html: () => `<p>Læg endnu en tone oven på en dur-treklang, igen en terts højere. Så har du en <b>septimakkord</b> med fire toner, der står alle på linjer eller alle i mellemrum.</p>
+      ${ademo('G7 og C7 skrevet som fire noder oven på hinanden.', [['G7', 0, 150, 'G7', 'fire toner'], ['C7', 0, 255, 'C7', 'fire toner']])}
+      <p>Den øverste tone ligger en lille septim over grundtonen. Navnet er grundtonen og tallet 7: <b>G7, C7, F7, D7</b>. G7 (G H D F) er den eneste, der kun bruger hvide tangenter. De andre har en tone med ♯ eller ♭. Den dur-treklang, akkorden er bygget på, er stadig med som svar, så pas på forskel på fx G-dur og G7.</p>`,
+    draw: () => [] },
   ksG: { title: 'Faste fortegn',
     html: () => `<p>Kryds og b kan også stå <b>lige efter nøglen</b>. Så hedder de <b>faste fortegn</b>, og de gælder for alle noder med det navn.</p>
       ${demo()}
@@ -1145,14 +1398,16 @@ document.querySelectorAll('#tracks button').forEach(b => b.onclick = () => {
   S.track = b.dataset.t; save(); startTrack();
 });
 function startTrack() {
-  clearTimeout(toneTimer); toneTimer = null; clearTimeout(rTimer); rTimer = null; stopRhythm();
+  clearTimeout(toneTimer); toneTimer = null; clearTimeout(rTimer); rTimer = null; stopRhythm(); clearTimeout(aTimer); aTimer = null; aThen = null;
   if (S.track === 'rytme') { rretry = []; rstart(); }
+  else if (S.track === 'akkord') { aretry = []; astart(); }
   else { retry = []; practice = new Set(); introFor(S.stage, next); }
 }
 function openMenu() {
   let switched = false;
+  const track0 = S.track;
   modal(`<h2>Menu</h2>
-    <div class="row"><span>Øv</span>${seg('sTrack', [['tone', 'Tonalt'], ['rytme', 'Rytmik']], S.track === 'rytme' ? 'rytme' : 'tone')}</div>
+    <div class="row"><span>Øv</span>${seg('sTrack', [['tone', 'Tonalt'], ['rytme', 'Rytmik'], ['akkord', 'Akkorder']], S.track)}</div>
     <div class="row"><span>Lyd (klaver)</span>${seg('sSound', [[1, 'Til'], [0, 'Fra']], S.sound ? 1 : 0)}</div>
     <div class="row"><span>Svar med</span>${seg('sMode', [['piano', 'Klaver'], ['letters', 'Bogstaver']], S.mode)}</div>
     <div class="row"><span>Dagligt mål</span>${seg('sGoal', [[10, '10'], [20, '20'], [30, '30'], [50, '50']], S.goal)}</div>
@@ -1166,7 +1421,7 @@ function openMenu() {
   const bind = (id, fn) => document.querySelectorAll('#' + id + ' button').forEach(b => b.onclick = () => {
     document.querySelectorAll('#' + id + ' button').forEach(x => x.classList.remove('on')); b.classList.add('on'); fn(b.dataset.v); save();
   });
-  bind('sTrack', v => { if (v !== S.track) { S.track = v; switched = !switched; } });   // starter, når menuen lukkes
+  bind('sTrack', v => { S.track = v; switched = v !== track0; });   // starter, når menuen lukkes (kun hvis forløbet er et andet end ved åbning)
   bind('sSound', v => { S.sound = v === '1'; if (S.sound) { ensureAudio(); playCur(); } });
   bind('sMode', v => { S.mode = v; });
   bind('sLab', v => { S.labels = v === '1'; });
@@ -1176,7 +1431,7 @@ function openMenu() {
   document.getElementById('stBtn').onclick = openStats;
   document.getElementById('stageBtn').onclick = openStages;
   document.getElementById('helpBtn').onclick = () => {
-    const k = S.track === 'rytme' ? rstageDef().intro : S.stage >= 8 && S.stage < FREE ? 'ks' + KS_STAGES[S.stage - 8] : S.stage >= 4 ? 'f' : 'g';
+    const k = S.track === 'rytme' ? rstageDef().intro : S.track === 'akkord' ? astageDef().intro : S.stage >= 8 && S.stage < FREE ? 'ks' + KS_STAGES[S.stage - 8] : S.stage >= 4 ? 'f' : 'g';
     modalDone = switched ? startTrack : null; showIntro(k, null);   // har man skiftet Tonalt/Rytmik, starter det nye forløb bagefter
   };
   document.getElementById('qrBtn').onclick = () => {
@@ -1197,11 +1452,11 @@ function openMenu() {
 function openStages() {
   const groups = [['G-nøgle', [0, 1, 2, 3]], ['F-nøgle', [4, 5, 6, 7]], ['Faste fortegn', [8, 9, 10, 11]], ['Frit spil', [FREE]]];
   let html = `<h2>Vælg trin</h2><p>Gå tilbage og øv et trin, du allerede har låst op. Din fremgang og din repetition bliver gemt, og du kan altid vende tilbage til dit nyeste trin.</p>
-    <p>Rytme er et eget forløb nederst. Det kan du starte når som helst.</p>`;
+    <p>Rytme og Akkorder er egne forløb nederst. Dem kan du starte når som helst.</p>`;
   groups.forEach(([g, list]) => {
     html += `<div class="stgroup">${g}</div><div class="stlist">`;
     list.forEach(i => {
-      const d = stageDef(i), locked = i > S.maxStage, here = S.track !== 'rytme' && i === S.stage;
+      const d = stageDef(i), locked = i > S.maxStage, here = S.track === 'tone' && i === S.stage;
       const st = here ? ['now', 'Du er her'] : locked ? ['', 'Låst'] : i < S.maxStage ? ['ok', 'Klaret'] : ['now', i === FREE ? 'Åben' : 'I gang'];
       html += `<button class="stbtn${here ? ' cur' : ''}" data-s="${i}"${locked ? ' disabled' : ''}><span><small>Trin ${i + 1}</small>${d.sub}</span><span class="st ${st[0]}">${st[1]}</span></button>`;
     });
@@ -1213,10 +1468,21 @@ function openStages() {
     const st = here ? ['now', 'Du er her'] : locked ? ['', 'Låst'] : i < S.rmax ? ['ok', 'Klaret'] : ['now', r.free ? 'Åben' : r.pats.some(x => rcnt(x)) ? 'I gang' : 'Ny'];
     html += `<button class="stbtn${here ? ' cur' : ''}" data-r="${i}"${locked ? ' disabled' : ''}><span><small>Rytme · trin ${i + 1} · ${r.title}</small>${r.sub}</span><span class="st ${st[0]}">${st[1]}</span></button>`;
   });
+  html += `</div><div class="stgroup">Akkorder</div><div class="stlist">`;
+  A_STAGES.forEach((a, i) => {
+    const locked = i > S.amax, here = S.track === 'akkord' && i === S.astage;
+    const done = i < S.amax || (i === A_LAST && S.adone);
+    const st = here ? ['now', 'Du er her'] : locked ? ['', 'Låst'] : done ? ['ok', 'Klaret'] : ['now', a.need.some(x => acnt(x)) ? 'I gang' : 'Ny'];
+    html += `<button class="stbtn${here ? ' cur' : ''}" data-a="${i}"${locked ? ' disabled' : ''}><span><small>Akkorder · trin ${i + 1} · ${a.title}</small>${a.sub}</span><span class="st ${st[0]}">${st[1]}</span></button>`;
+  });
   html += '</div>';
   modal(html + `<button class="btn ghost" id="ok" style="margin-top:16px;width:100%">Luk</button>`);
   document.querySelectorAll('#sheet .stbtn').forEach(b => b.onclick = () => {
-    clearTimeout(rTimer); rTimer = null; stopRhythm();
+    clearTimeout(rTimer); rTimer = null; stopRhythm(); clearTimeout(aTimer); aTimer = null; aThen = null;
+    if (b.dataset.a != null) {   // akkorder
+      S.track = 'akkord'; S.astage = +b.dataset.a; aretry = []; save();
+      modalDone = astart; closeModal(); return;
+    }
     if (b.dataset.r != null) {   // rytme
       S.track = 'rytme'; S.rstage = +b.dataset.r; rretry = []; save();
       modalDone = rstart; closeModal(); return;
@@ -1230,18 +1496,23 @@ function openStages() {
 function openStats() {
   const d = stageDef(S.stage);
   let ok = 0, ba = 0; Object.values(S.stats).forEach(s => { ok += s.ok; ba += s.bad; });
-  const hard = Object.entries(S.stats).filter(([k, s]) => s.bad > 0 && !isRKey(k))
+  const hard = Object.entries(S.stats).filter(([k, s]) => s.bad > 0 && keyKind(k) === 't')
     .map(([k, s]) => ({ it: itemOf(k), s }))
     .sort((a, b) => (b.s.bad / (b.s.ok + b.s.bad)) - (a.s.bad / (a.s.ok + a.s.bad))).slice(0, 10);
-  const p = stageProgress(), rp = rhythmProgress(), rDue = dueKeys('r').length, tRev = Object.keys(S.rev).filter(k => !isRKey(k));
+  const p = stageProgress(), rp = rhythmProgress(), rDue = dueKeys('r').length, tRev = Object.keys(S.rev).filter(k => keyKind(k) === 't');
+  const ap = aprogress(), aDue = dueKeys('a').length;
+  const aHard = Object.entries(S.stats).filter(([k, s]) => s.bad > 0 && keyKind(k) === 'a' && chordFromKey(k))
+    .map(([k, s]) => ({ c: chordFromKey(k), s })).sort((a, b) => (b.s.bad / (b.s.ok + b.s.bad)) - (a.s.bad / (a.s.ok + a.s.bad))).slice(0, 10);
   modal(`<h2>Statistik</h2>
     <p>Rigtige: <b>${ok}</b> · Forkerte: <b>${ba}</b> · Træfsikkerhed: <b>${ok + ba ? Math.round(100 * ok / (ok + ba)) : 0}%</b></p>
     <p>Dagsstreak: <b>${currentStreak()}</b> (bedste ${S.bestStreak}) · Bedste række: <b>${S.bestRow}</b></p>
     <p>Toner: <b>${d.name}</b>${p ? ` – ${p.notes} / ${p.n} toner klaret` : ''}</p>
     <p>Rytme: <b>${rstageDef().title}</b>${rp ? ` – ${rp.notes} / ${rp.n} rytmer klaret` : ''}${rDue ? ` · ${rDue} venter på repetition` : ''}</p>
+    <p>Akkorder: <b>${astageDef().title}</b> – ${ap.notes} / ${ap.n} akkorder klaret${aDue ? ` · ${aDue} venter på repetition` : ''}</p>
     <p>Repetition: <b>${dueKeys().length}</b> venter i dag · <b>${tRev.length}</b> lærte toner · <b>${tRev.filter(k => S.rev[k].box >= 3).length}</b> sidder godt (8+ dage mellem gentagelser)</p>
     <p><b>Toner du skal øve</b></p>
     ${hard.length ? hard.map(h => { const t = h.s.ok + h.s.bad, a = h.s.ok / t; return `<span class="tag ${a > .8 ? 'good' : a > .5 ? 'mid' : 'bad2'}">${h.it.clef === 'treble' ? 'G' : 'F'}-nøgle${h.it.ks ? ' · ' + KEYSIG[h.it.ks].name : ''} · ${noteName(h.it)} (${posDesc(h.it.pos)}) ${Math.round(100 * a)}%</span>`; }).join('') : '<p>Ingen fejl endnu</p>'}
+    ${aHard.length ? '<p><b>Akkorder du skal øve</b></p>' + aHard.map(h => { const t = h.s.ok + h.s.bad, a = h.s.ok / t; return `<span class="tag ${a > .8 ? 'good' : a > .5 ? 'mid' : 'bad2'}">${h.c.name}${h.c.inv ? ' · ' + AINV[h.c.inv] : ''} ${Math.round(100 * a)}%</span>`; }).join('') : ''}
     <button class="btn" id="ok" style="margin-top:12px;width:100%">Luk</button>`);
 }
 function downloadIcs() {
@@ -1318,6 +1589,7 @@ function openSky() {
 /* Spil den viste tone. I rytme spilles rytmen, men kun når man har svaret. */
 function playCur() {
   if (S.track === 'rytme') { if (locked && rcur) playRhythm(rcur.d); return; }
+  if (S.track === 'akkord') { if (acur) playChord(acur); return; }
   if (cur) playMidi(midiOf(cur));
 }
 document.getElementById('soundBtn').onclick = () => {
@@ -1344,6 +1616,13 @@ document.addEventListener('keydown', e => {
     else if (e.key === 'Enter') { e.preventDefault(); if (locked) rskip(); else rcheck(); }
     return;
   }
+  if (S.track === 'akkord') {
+    // Tallene 1-8 trykker på svarknapperne i rækkefølge; Enter efter svar springer ventetiden over.
+    const n = parseInt(e.key, 10), btns = document.getElementById('chordAns').children;
+    if (n >= 1 && n <= btns.length) answerChord(btns[n - 1].dataset.id);
+    else if (e.key === 'Enter') { e.preventDefault(); askip(); }
+    return;
+  }
   const k = e.key.toUpperCase(), i = LET.indexOf(k);
   const pc = k === 'B' ? (accAllowed() ? 10 : -1) : i >= 0 ? NAT[i] : -1;
   if (pc >= 0 && cur && (!cur.acc || cur.ks || pc === 10)) answerPc(pc);
@@ -1356,8 +1635,10 @@ S.maxStage = Math.max(S.maxStage || 0, S.stage);   // ældre gemte data har kun 
 // senere"). Nu fortsætter sådan en spiller på trin 2. S.rver gør, at det kun sker én gang.
 if (!S.rver) { if (S.rstage === 0 && S.rmax >= 1) S.rstage = 1; S.rver = 1; }
 S.rmax = Math.min(S.rmax, R_FREE);
+if (!['tone', 'rytme', 'akkord'].includes(S.track)) S.track = 'tone';
+S.amax = Math.max(0, Math.min(S.amax | 0, A_LAST)); S.astage = Math.max(0, Math.min(S.astage | 0, S.amax));
 migrateRep(); save();
-if (S.track === 'rytme') rstart(); else introFor(S.stage, next);
+if (S.track === 'rytme') rstart(); else if (S.track === 'akkord') astart(); else introFor(S.stage, next);
 updateUI();
 </script>
 </body>
