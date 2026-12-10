@@ -470,12 +470,23 @@ let practice = new Set();
 function practicing() { return S.track === 'tone' && S.stage < S.maxStage && S.stage < FREE; }
 function practiceLeft(it) { return practicing() && !practice.has(key(it)); }
 /* Videre til næste node efter et svar. Timeren glemmes, hvis noden allerede er skiftet (fx Enter eller nyt trin). */
-let toneTimer = null;
+let toneTimer = null, toneThen = null;
 function advanceLater(ms, fn) {
-  clearTimeout(toneTimer);
+  clearTimeout(toneTimer); toneThen = fn;
   const shown = cur;
-  toneTimer = setTimeout(() => { toneTimer = null; if (cur === shown && locked && S.track === 'tone') fn(); }, ms);
+  toneTimer = setTimeout(() => { toneTimer = null; toneThen = null; if (cur === shown && locked && S.track === 'tone') fn(); }, ms);
 }
+function toneSkip() {   // Enter eller tryk efter svar: videre med det samme (også til "Trin klaret"/"Trin øvet")
+  if (!locked) return;
+  const f = toneTimer ? toneThen : next;
+  clearTimeout(toneTimer); toneTimer = null; toneThen = null; f();
+}
+/* Tryk på noden eller svarlinjen efter et svar springer ventetiden over (telefonen har ingen Enter-tast). */
+function skipWait(e) {
+  if (!locked || modalOpen() || (e.target.closest && e.target.closest('#replay'))) return;
+  if (S.track === 'rytme') rskip(); else if (S.track === 'akkord') askip(); else toneSkip();
+}
+['staffWrap', 'feedback'].forEach(id => document.getElementById(id).addEventListener('click', skipWait));
 
 function cnt(it) { return (S.stats[key(it)] || {}).ok || 0; }
 function bad(it) { return (S.stats[key(it)] || {}).bad || 0; }
@@ -826,6 +837,7 @@ function rnext() {
   drawRhythm(sv, d, g, {});
   sv.classList.remove('fade'); void sv.getBoundingClientRect(); sv.classList.add('fade');
   buildRGrid(); buildAnswers(); updateUI();
+  if (rcur.review && !S.seen.rep && !modalOpen()) showIntro('rep', null);
 }
 
 /* Tegning: én rytmelinje. Hvert tegn står midt over det felt, hvor det starter (felterne er lige brede og fylder
@@ -1081,6 +1093,7 @@ function anext() {
   drawStaff(sv, { clef: 'treble', chord: c.notes, stars: true });
   sv.classList.remove('fade'); void sv.getBoundingClientRect(); sv.classList.add('fade');
   buildAnswers(); buildChordAnswers(c); updateUI();
+  if (c.review && !S.seen.rep && !modalOpen()) showIntro('rep', null);
   if (S.sound && userActed) setTimeout(() => { if (acur === c && S.track === 'akkord') playChord(c); }, 150);
 }
 /* Svarknapperne: akkorderne i trinnet plus den viste akkord, hvis den er en repetition fra et andet trin (højst 8). */
@@ -1195,9 +1208,9 @@ const INTROS = {
       <p>På klaveret er de sorte tangenter halve toner. <b>Cis og Des er den samme tangent.</b> Nu er de sorte tangenter aktive.</p>`,
     draw: () => [{ clef: 'treble', pos: -1, acc: 1, label: 'Cis' }, { clef: 'treble', pos: 1, acc: -1, label: 'Es' }] },
   rep: { title: 'Repetition',
-    html: () => `<p>Toner, du har lært, kommer igen efter <b>1, 2, 4, 8, 16 og 30 dage</b>. Svarer du rigtigt, går der længere tid til næste gang. Svarer du forkert, kommer tonen igen i morgen.</p>
-      <p>Derfor kan du møde toner fra tidligere trin, fx G-nøglen, mens du øver F-nøglen. Der står <b>Repetition</b> over noden, når det sker.</p>
-      <p>Det er sådan, tonerne kommer til at sidde fast.</p>`,
+    html: () => `<p>Toner, rytmer og akkorder, du har lært, kommer igen efter <b>1, 2, 4, 8, 16 og 30 dage</b>. Svarer du rigtigt, går der længere tid til næste gang. Svarer du forkert, kommer den igen i morgen.</p>
+      <p>Derfor kan du møde noget fra tidligere trin, fx G-nøglen, mens du øver F-nøglen. Der står <b>Repetition</b> over opgaven, når det sker.</p>
+      <p>Det er sådan, det kommer til at sidde fast.</p>`,
     draw: () => [] },
   f: { title: 'F-nøglen',
     html: () => `<p><b>F-nøglen</b> (basnøglen) bruges til lave toner.</p>${demo()}
@@ -1626,7 +1639,7 @@ document.addEventListener('keydown', e => {
   const k = e.key.toUpperCase(), i = LET.indexOf(k);
   const pc = k === 'B' ? (accAllowed() ? 10 : -1) : i >= 0 ? NAT[i] : -1;
   if (pc >= 0 && cur && (!cur.acc || cur.ks || pc === 10)) answerPc(pc);
-  else if (e.key === 'Enter' && locked) next();
+  else if (e.key === 'Enter' && locked) toneSkip();
 });
 
 try { if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
