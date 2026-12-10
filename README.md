@@ -23,4 +23,4 @@ Svar rigtigt 20 gange om dagen for at holde din streak 🔥. Menuen (☰) har en
 
 ## Filer
 - `index.html` – hele spillet
-- `manifest.json`, `sw.js`, `icon.svg` – gør det installerbart og brugbart uden internet (kræver en rigtig webadresse)
+- `manifest.json`, `sw.js`, `icon.svg`, `apple-touch-icon.png` – gør det installerbart og brugbart uden internet (kræver en rigtig webadresse)
