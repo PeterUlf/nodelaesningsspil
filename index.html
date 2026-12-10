@@ -31,6 +31,10 @@
      Toppen får plads til Dynamic Island, når spillet er lagt på hjemmeskærmen (statuslinjen er gennemsigtig). */
   #app { width: 100%; max-width: 460px; height: 100%; display: flex; flex-direction: column; padding: calc(14px + env(safe-area-inset-top)) 20px 0; }
   #app > *, .stage > * { flex-shrink: 0; }
+  /* Valg mellem øvelser (Toner / Rytme / ...), altid synligt under toppen. */
+  #tracks { display: flex; gap: 4px; background: var(--panel); border-radius: 999px; padding: 3px; margin-top: 6px; }
+  #tracks button { flex: 1; min-height: 40px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 500; letter-spacing: .02em; cursor: pointer; }
+  #tracks button.on { background: var(--amber); color: var(--bg); font-weight: 600; }
   header { display: flex; align-items: center; gap: 4px; }
   header .title { flex: 1; font-size: 14px; font-weight: 600; letter-spacing: .18em; text-transform: lowercase; color: var(--muted); }
   header .title i { color: var(--amber); font-style: normal; }
@@ -155,6 +159,7 @@
     <button class="icon" id="soundBtn" aria-label="Lyd til/fra"></button>
     <button class="icon" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 8h16M4 16h16"/></svg></button>
   </header>
+  <nav id="tracks" aria-label="Vælg øvelse"><button data-t="tone">Toner</button><button data-t="rytme">Rytme</button></nav>
   <section id="mission">
     <div>
       <div class="mlabel" id="stageNo"></div>
@@ -482,6 +487,7 @@ function next() {
 }
 
 function updateUI() {
+  document.querySelectorAll('#tracks button').forEach(b => b.classList.toggle('on', b.dataset.t === S.track));
   const rytme = S.track === 'rytme';
   const d = rytme ? rstageDef() : stageDef(S.stage), p = rytme ? rhythmProgress() : stageProgress();
   document.getElementById('stageNo').textContent = rytme
@@ -1134,6 +1140,10 @@ function seg(id, opts, val) {
   return `<div class="seg" id="${id}">` + opts.map(([v, t]) => `<button data-v="${v}" class="${String(val) === String(v) ? 'on' : ''}">${t}</button>`).join('') + '</div>';
 }
 /* Skift mellem toner og rytme (menuen øverst). Hvert forløb fortsætter, hvor det slap. */
+document.querySelectorAll('#tracks button').forEach(b => b.onclick = () => {
+  if (b.dataset.t === S.track || modalOpen()) return;
+  S.track = b.dataset.t; save(); startTrack();
+});
 function startTrack() {
   clearTimeout(toneTimer); toneTimer = null; clearTimeout(rTimer); rTimer = null; stopRhythm();
   if (S.track === 'rytme') { rretry = []; rstart(); }
