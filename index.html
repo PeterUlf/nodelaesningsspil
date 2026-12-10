@@ -835,7 +835,9 @@ let modalDone = null, modalQueue = [];
 function modalOpen() { return document.getElementById('modal').classList.contains('show'); }
 function modal(html, noRefresh, done) {
   const wasOpen = modalOpen();
-  document.getElementById('sheet').innerHTML = html;
+  const sheet = document.getElementById('sheet');
+  sheet.innerHTML = html;
+  sheet.scrollTop = 0;   // ellers åbner fx QR-koden rullet lige så langt ned som menuen, man kom fra, og koden er skjult
   document.getElementById('modal').classList.add('show');
   // Åbnes et vindue oven på et andet (fx Statistik fra menuen) uden egen afslutning,
   // beholdes det gamle vindues afslutning, så den stadig bliver kørt.
