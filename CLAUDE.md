@@ -6,13 +6,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 "Nodespillet" – a Danish-language, mobile-first note-reading game. The whole game is a single static file, `index.html` (HTML + CSS + JS, no build step, no dependencies, no tests, no package manager). UI text and user-facing strings are Danish; keep new text in Danish.
 
-`manifest.json`, `sw.js` and `icon.svg` make it an installable offline webapp (service worker only registers on http/https, not `file://`). `qr.html` / `qr.svg` are standalone QR codes pointing to the published URL.
+`manifest.json`, `sw.js` and `icon.svg` make it an installable offline webapp (service worker only registers on http/https, not `file://`). `qr.html` / `qr.svg` are standalone QR codes pointing to the public GitHub Pages URL, the same code as the in-game "QR-kode" button (`QR_URL`, `QR_ROWS` in `index.html`). There is no QR library or generator in the repo: if the URL changes, generate a new version-4/M table with a small byte-mode encoder run via `javascript_tool`, check the encoder first by reproducing the current table, and update all three places.
 
 ## Running and testing
 
 - No build/lint/test commands. Open `index.html` directly, or serve the folder statically.
 - On this machine PowerShell scripts are blocked by the execution policy, and there is no `node` or `python`; the Browser tools cannot drive `file://` pages. Do not try to bypass the execution policy. To test, either publish (see below) or run snippets of logic in a normal https tab with `javascript_tool`.
 - Published as a private artifact (slug `d91e4be3-43bb-4655-89c6-e5d29026105a`, URL `https://claude.ai/artifact/Tp2C67GRUXfRp5L9i6pctR`) with `publish_files` (files: `index.html`, `manifest.json`, `icon.svg`; `sw.js` is not published). Republish with the current `base_version`. Claude cannot change who can see the artifact; the user shares it from the artifact page.
+- Also on GitHub: public repo `PeterUlf/nodelaesningsspil`, served by GitHub Pages from `main` at `https://peterulf.github.io/nodelaesningsspil/` (`.nojekyll`, so files are served as-is; all paths in the game are relative so it works under that sub-path). The live page only changes when commits are pushed, so publish the artifact and push together. The git identity is set in this repo only (GitHub noreply address); never commit the user's real e-mail. Progress is per site: the artifact and the Pages site each have their own `localStorage`.
 - Artifact sandbox limits: no service worker, no plain download links. The `.ics` reminder therefore uses the declared `downloads` capability (`claude.use('downloads')` → `DL.save(...)`, the viewer confirms); outside Claude it falls back to a normal download link, and on any failure to an instruction text. Keep `downloads: true` declared on the artifact. No external scripts except cdnjs/jsdelivr/unpkg, `localStorage` may throw (all access is wrapped in try/catch). The QR code is inline data (`QR_ROWS`), not a library, for that reason.
 
 ## Architecture (all in `index.html`)
