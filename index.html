@@ -138,6 +138,9 @@
   #rgrid button.ok { background: var(--ok); color: var(--bg); box-shadow: none; }
   #rgrid button.bad { background: var(--bad); color: var(--bg); box-shadow: none; }
   #rgrid button.miss { box-shadow: inset 0 0 0 2px var(--ok); color: var(--ok); }
+  /* 6 eller 8 felter (halve slag, 3/4 eller 2 takter): smallere mellemrum, så knapperne er så brede som muligt */
+  #rgrid.many button { margin: 0 2px; font-size: 16px; }
+  #rgrid.many button.og { font-size: 12px; }
   #rhythmAns { display: none; }
   #rhythmAns .btn { width: 100%; }
   #rhythmAns .btn:disabled { opacity: .45; cursor: default; }
@@ -281,7 +284,7 @@ function stageDef(s) {
 
 /* ================== Tilstand og lagring ================== */
 const SKEY = 'nodespil.v1';
-let S = { goal: 20, stage: 0, maxStage: 0, track: 'tone', rstage: 0, rmax: 0, stats: {}, seen: {}, rev: {}, bestRow: 0, last: null, streak: 0, bestStreak: 0, countDay: null, countToday: 0,
+let S = { goal: 20, stage: 0, maxStage: 0, track: 'tone', rstage: 0, rmax: 0, rver: 0, stats: {}, seen: {}, rev: {}, bestRow: 0, last: null, streak: 0, bestStreak: 0, countDay: null, countToday: 0,
           sound: false, mode: 'piano', labels: true, remind: '19:00' };
 try { Object.assign(S, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
 function save() { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} }
@@ -482,7 +485,7 @@ function updateUI() {
   const rytme = S.track === 'rytme';
   const d = rytme ? rstageDef() : stageDef(S.stage), p = rytme ? rhythmProgress() : stageProgress();
   document.getElementById('stageNo').textContent = rytme
-    ? `Rytme · trin ${S.rstage + 1}${S.rstage < S.rmax ? ' · klaret' : ''}`
+    ? `Rytme · trin ${Math.min(S.rstage, R_FREE) + 1}${S.rstage < S.rmax ? ' · klaret' : ''}`
     : `Trin ${Math.min(S.stage, FREE) + 1} af ${FREE + 1}${S.stage < S.maxStage ? ' · øvning' : ''}`;
   document.getElementById('stageTitle').textContent = d.title;
   document.getElementById('stageSub').textContent = d.sub;
@@ -633,119 +636,230 @@ function practiceClear() {   // øverunden på et ældre trin er færdig: videre
 }
 
 /* ================== Rytme: Find slagene ==================
-   Et eget forløb ved siden af tonerne (S.track = 'rytme', S.rstage, S.rmax). En rytme er én takt i 4/4,
-   skrevet som varigheder i ottendedele: 8 = helnode, 4 = halvnode, 2 = fjerdedel, 1 = ottendedel.
-   Under rytmen står et felt pr. slag (cells), og man trykker på de felter, hvor en node starter, og så Tjek.
+   Et eget forløb ved siden af tonerne (S.track = 'rytme', S.rstage, S.rmax). En rytme er en liste af
+   varigheder i ottendedele: 8 = helnode, 6 = punkteret halvnode, 4 = halvnode, 3 = punkteret fjerdedel,
+   2 = fjerdedel, 1 = ottendedel. En pause er samme tal med minus: -8 helpause, -4 halvpause,
+   -2 fjerdedelspause, -1 ottendedelspause. Nøglen skriver en pause med p: [2, -2, 4] har nøglen 'r:2-p2-4'
+   (så nøglerne er entydige, og gamle nøgler som 'r:4-2-2' er de samme som før).
+   Under rytmen står et felt pr. slag eller pr. halvt slag, og man trykker på de felter, hvor en node starter,
+   og så Tjek. Pauser trykker man ikke på. Hver rytme har mindst én node, og hver takt er fuld.
+   Taktarten regnes ud fra summen (rgeo): 8 pr. takt er 4/4, 6 pr. takt er 3/4. En helpause fylder en hel takt
+   i 4/4, så den står i rytmer på 2 takter (summen er 16).
+   Noderne er almindelige begynderrytmer: ingen node eller pause krydser midten af en 4/4-takt (halvpauser kun
+   på 1 og 3, punkteret halvnode kun på 1), og ottendedele har bjælke to og to inden for et slag.
    Samme regler som tonerne: 3 rigtige pr. rytme, repetition over dage, tæller i dagens mål, ingen tid.
    Lyd: med lyd tændt spilles rytmen, efter man har trykket Tjek, aldrig før (se lyd/CLAUDE.md). */
 const R_STAGES = [
-  { title: 'Find slagene', sub: 'Hel-, halv- og fjerdedelsnoder', name: 'Rytme: hel-, halv- og fjerdedelsnoder', cells: 4, intro: 'r1',
-    pats: [[8], [4, 4], [4, 2, 2], [2, 4, 2], [2, 2, 4], [2, 2, 2, 2]] }
+  { title: 'Find slagene', sub: 'Hel-, halv- og fjerdedelsnoder', name: 'Rytme: hel-, halv- og fjerdedelsnoder', res: 1, bar: 8, intro: 'r1',
+    pats: [[8], [4, 4], [4, 2, 2], [2, 4, 2], [2, 2, 4], [2, 2, 2, 2]] },
+  { title: 'Pauser', sub: 'Hel-, halv- og fjerdedelspauser', name: 'Rytme: pauser', res: 1, bar: 8, intro: 'r2',
+    pats: [[2, 2, 2, -2], [-2, 2, 2, 2], [2, 2, -2, 2], [2, -2, 2, -2], [4, -4], [-4, 2, 2], [2, -2, 4], [2, 2, 4, -8], [4, 2, 2, -8]] },
+  { title: 'Ottendedele', sub: 'To ottendedele er 1 slag', name: 'Rytme: ottendedele', res: 2, bar: 8, intro: 'r3',
+    pats: [[1, 1, 2, 2, 2], [2, 1, 1, 2, 2], [2, 2, 2, 1, 1], [1, 1, 1, 1, 2, 2], [2, 1, 1, 4], [1, 1, 1, 1, 1, 1, 1, 1], [2, 2, -1, 1, 2], [-1, 1, 2, 4]] },
+  { title: 'Punkterede noder', sub: 'Punktum gør noden længere', name: 'Rytme: punkterede noder', res: 2, bar: 8, intro: 'r4',
+    pats: [[6, 2], [3, 1, 2, 2], [2, 2, 3, 1], [3, 1, 3, 1], [3, 1, 4], [4, 3, 1], [6, 1, 1], [3, 1, 1, 1, 2]] },
+  { title: '3/4-takt', sub: '3 slag i hver takt', name: 'Rytme: 3/4-takt', res: 2, bar: 6, intro: 'r5',
+    pats: [[6], [4, 2], [2, 4], [2, 2, 2], [-2, 2, 2], [1, 1, 2, 2], [2, 1, 1, 2], [3, 1, 2]] },
+  // Frit spil: alle rytmer fra de andre trin, begge taktarter (bar: 0), ingen ende.
+  { title: 'Frit spil', sub: 'Alle rytmer blandet', name: 'Rytme: frit spil – alle rytmer blandet', res: 2, bar: 0, intro: 'r6', free: true, pats: [] }
 ];
-let rcur = null, rretry = [], rsel = new Set(), rLast = null;
-/* Lyd til rytmen: et slag = 0,6 s (100 slag i minuttet) på tonen C5. Hver node dæmpes efter sin længde. */
+const R_FREE = R_STAGES.length - 1;
+R_STAGES[R_FREE].pats = [...new Map(R_STAGES.slice(0, R_FREE).flatMap(s => s.pats).map(d => [rkey(d), d])).values()];
+/* rround: rytmer i trinnet, der er svaret rigtigt, siden trinnet blev startet (kun i hukommelsen, nulstilles i
+   rstart). Øver man et ældre trin (S.rstage < S.rmax), er trinnet øvet, når alle dets rytmer er i rround. */
+let rcur = null, rretry = [], rsel = new Set(), rLast = null, rround = new Set();
+/* Lyd til rytmen: et slag = 0,6 s (100 slag i minuttet) på tonen C5. Hver node dæmpes efter sin længde.
+   Pauser er stille, men tager deres tid. */
 const RQ = 0.6, RMIDI = 72;
-let rSound = [], rTimer = null;
-function rlen(d) { return d.reduce((a, x) => a + x, 0) / 2 * RQ * 1000; }   // rytmens længde i ms
+let rSound = [], rTimer = null, rThen = null;   // rTimer: venter efter svar, rThen: det, der så skal ske
+function rlen(d) { let t = 0, end = 0; d.forEach(x => { t += Math.abs(x); if (x > 0) end = t; }); return end / 2 * RQ * 1000; }   // ms til sidste node er slut (pauser til sidst tæller ikke)
 function stopRhythm() { rSound.forEach(clearTimeout); rSound = []; }
 function playRhythm(d) {
   stopRhythm(); let t = 0;
+  if (d[0] < 0) {   // starter rytmen med en pause, låser et lydløst lydstykke lyden op i selve trykket (krav på iPhone)
+    const ac = ensureAudio();
+    try { const b = ac.createBufferSource(); b.buffer = ac.createBuffer(1, 1, ac.sampleRate); b.connect(ac.destination); b.start(); } catch (e) {}
+  }
   d.forEach(x => {
-    const len = x / 2 * RQ, play = () => playMidi(RMIDI, len * 0.92);
-    if (t) rSound.push(setTimeout(play, t * 1000)); else play();   // første tone straks, mens trykket stadig gælder (krav på iPhone)
+    const len = Math.abs(x) / 2 * RQ, play = () => playMidi(RMIDI, len * 0.92);
+    if (x > 0) { if (t) rSound.push(setTimeout(play, t * 1000)); else play(); }   // første tone straks, mens trykket stadig gælder (krav på iPhone)
     t += len;
   });
 }
-function rkey(d) { return 'r:' + d.join('-'); }
-function rdurs(k) { return k.slice(2).split('-').map(Number); }
+function rkey(d) { return 'r:' + d.map(x => x < 0 ? 'p' + -x : x).join('-'); }
+function rdurs(k) { return k.slice(2).split('-').map(s => s[0] === 'p' ? -s.slice(1) : +s); }
 function rcnt(d) { return (S.stats[rkey(d)] || {}).ok || 0; }
 function rbad(d) { return (S.stats[rkey(d)] || {}).bad || 0; }
-function rstageDef() { return R_STAGES[Math.min(S.rstage, R_STAGES.length - 1)]; }
-function rhythmProgress() {
-  const st = rstageDef(); let done = 0;
-  st.pats.forEach(d => done += Math.min(rcnt(d), GOAL));
+function rstageDef() { return R_STAGES[Math.min(S.rstage, R_FREE)]; }
+function rhythmProgress() {   // null i frit spil (ingen ende)
+  const st = rstageDef(); if (st.free) return null;
+  let done = 0; st.pats.forEach(d => done += Math.min(rcnt(d), GOAL));
   return { done, total: st.pats.length * GOAL, notes: st.pats.filter(d => rcnt(d) >= GOAL).length, n: st.pats.length };
 }
-function onsets(d, cells) { const per = 8 / cells, out = []; let t = 0; d.forEach(x => { out.push(t / per); t += x; }); return out; }   // felt-nr. hvor hver node starter
+/* Takt og felter for en rytme i et trin: bar = taktens længde i ottendedele (8 = 4/4, 6 = 3/4), bars = antal
+   takter, res = felter pr. slag (1 eller 2; rytmer på 2 takter har altid ét felt pr. slag, ellers bliver der
+   for mange felter), per = ottendedele pr. felt. Med mere end 4 felter er der plads til taktarten i venstre side
+   (L) og til slutstregen i højre side (R), i samme enheder som rytmens viewBox (360 bred). */
+function rsum(d) { return d.reduce((a, x) => a + Math.abs(x), 0); }
+function rgeo(d, st) {
+  const tot = rsum(d), bar = tot % 8 ? 6 : 8, bars = tot / bar, res = bars > 1 ? 1 : st.res, cells = tot / 2 * res;
+  return { bar, bars, res, cells, per: 2 / res, L: cells > 4 ? 16 : 0, R: cells > 4 ? 17 : 0 };
+}
+function onsets(d, g) { const out = []; let t = 0; d.forEach(x => { if (x > 0) out.push(t / g.per); t += Math.abs(x); }); return out; }   // felt-nr. hvor hver node starter (ikke pauser)
+// Passer rytmen i trinnet? Samme taktart (frit spil: alle), højst 8 felter, og hver node starter på et felt.
+function rfits(d, st) { const g = rgeo(d, st); return (!st.bar || g.bar === st.bar) && g.cells <= 8 && onsets(d, g).every(Number.isInteger); }
 function beatStr(x) { const b = x / 2; return b === 0.5 ? '½' : Number.isInteger(b) ? String(b) : Math.floor(b) + '½'; }
-function cellName(i, cells) { return cells === 4 ? String(i + 1) : i % 2 ? (i - 1) / 2 + 1 + '-og' : String(i / 2 + 1); }
+function cellName(i, g) {   // "1 2 3 4" (et felt pr. slag, også i takt 2) eller "1 1-og 2 2-og ..." (halve slag)
+  const b = g.bar / 2;
+  if (g.res === 1) return String(i % b + 1);
+  const s = Math.floor(i / 2) % b + 1;
+  return i % 2 ? s + '-og' : String(s);
+}
 function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' og ' + a[a.length - 1]; }
+// Efter forkert svar: "Noderne starter på 1, 2-og og 4". Med 2 takter: "... på 1 og 3 i 1. takt og på 2 i 2. takt".
+function whereStr(on, g) {
+  const head = on.length === 1 ? 'Noden starter på ' : 'Noderne starter på ';
+  if (on.length === g.cells) return `Noderne starter i alle ${g.cells} felter`;   // fx 8 ottendedele (ellers to linjer)
+  if (g.bars === 1) return head + andList(on.map(i => cellName(i, g)));
+  const n = g.cells / g.bars, parts = [];
+  for (let b = 0; b < g.bars; b++) {
+    const here = on.filter(i => Math.floor(i / n) === b);
+    if (here.length) parts.push(andList(here.map(i => cellName(i, g))) + ` i ${b + 1}. takt`);
+  }
+  return head + parts.join(' og på ');
+}
+// Efter rigtigt svar: "2 + pause 1 + 1 = 4 slag". En ny takt skrives med | ("1 + 1 + 2 | pause 4 = 8 slag").
+function sumStr(d, g) {
+  if (d.length > 4 && d.every(x => x === d[0])) return `${d.length} × ${beatStr(d[0])} = ${beatStr(rsum(d))} slag`;   // 8 ottendedele: "8 × ½ = 4 slag"
+  let t = 0, s = '';
+  d.forEach((x, i) => {
+    if (i) s += t % g.bar ? ' + ' : ' | ';
+    s += (x < 0 ? 'pause ' : '') + beatStr(Math.abs(x));
+    t += Math.abs(x);
+  });
+  return s + ' = ' + beatStr(rsum(d)) + ' slag';
+}
 
 function rpick() {
   const st = rstageDef();
   for (const r of rretry) r.wait--;
   const due = rretry.findIndex(r => r.wait <= 0 && rkey(r.d) !== rLast);
   if (due >= 0) return { d: rretry.splice(due, 1)[0].d };
-  // Rytmer, der skal repeteres i dag, blandes ind, hvis de passer i dette trins felter.
-  const reps = dueKeys('r').filter(k => k !== rLast && onsets(rdurs(k), st.cells).every(Number.isInteger));
+  // Rytmer, der skal repeteres i dag, blandes ind, hvis de passer i dette trin (taktart og felter).
+  const reps = dueKeys('r').filter(k => k !== rLast && rfits(rdurs(k), st));
   if (reps.length && Math.random() < 0.4) return { d: rdurs(reps[Math.floor(Math.random() * reps.length)]) };
-  const cand = st.pats.map(d => [d, rcnt(d) < GOAL ? 4 - rcnt(d) + 0.5 * rbad(d) : 1]);
+  // Vægte: nyeste trin som tonerne (færre rigtige = oftere). Ældre trin: rytmer, der mangler i øverunden, oftere.
+  const older = !st.free && S.rstage < S.rmax;
+  const cand = st.pats.map(d => [d, st.free ? (rcnt(d) < GOAL ? 1.5 : 1) + 0.3 * rbad(d)
+    : older ? (rround.has(rkey(d)) ? 0.5 : 3) + 0.5 * rbad(d)
+    : rcnt(d) < GOAL ? 4 - rcnt(d) + 0.5 * rbad(d) : 1]);
   const pool = cand.filter(c => rkey(c[0]) !== rLast), list = pool.length ? pool : cand;
   let sum = 0; list.forEach(c => sum += c[1]);
   let r = Math.random() * sum;
   for (const c of list) { r -= c[1]; if (r <= 0) return { d: c[0] }; }
   return { d: list[list.length - 1][0] };
 }
-function rstart() {
+function rstart() {   // et rytmetrin startes: ved opstart, efter "Rytmetrin klaret" og når et trin vælges
+  rround = new Set();
   const k = rstageDef().intro;
   if (k && !S.seen[k]) showIntro(k, next); else next();
 }
 function rnext() {
   if (S.track !== 'rytme') { next(); return; }
-  clearTimeout(rTimer); rTimer = null; stopRhythm();   // fx Næste eller Enter, mens den forrige rytme spiller
+  clearTimeout(rTimer); rTimer = null; stopRhythm();   // fx Enter, mens den forrige rytme spiller
   const el = document.getElementById('feedback'); el.textContent = ''; el.style.color = '';
   document.getElementById('nextBtn').style.display = 'none';
-  const st = rstageDef();
-  rcur = rpick(); rLast = rkey(rcur.d); locked = false; rsel = new Set();
+  const d = rpick().d, g = rgeo(d, rstageDef());
+  rcur = { d, g }; rLast = rkey(d); locked = false; rsel = new Set();
   rcur.review = isDue(rLast);
+  const ts = g.bar / 2 + '/4';
   document.getElementById('question').innerHTML = (rcur.review ? '<span class="rep">Repetition</span>' : '')
-    + `Tryk, hvor hver node starter<small>4/4-takt · hvert felt er ${st.cells === 4 ? 'et slag' : 'et halvt slag'}</small>`;
+    + `Tryk, hvor hver node starter<small>${g.bars > 1 ? g.bars + ' takter i ' + ts : ts + '-takt'} · hvert felt er ${g.res === 1 ? 'et slag' : 'et halvt slag'}</small>`;
   const sv = document.getElementById('staff');
-  drawRhythm(sv, rcur.d, st.cells, {});
+  drawRhythm(sv, d, g, {});
   sv.classList.remove('fade'); void sv.getBoundingClientRect(); sv.classList.add('fade');
   buildRGrid(); buildAnswers(); updateUI();
 }
 
-/* Tegning: én rytmelinje. Noden står midt over sit felt (felterne er lige brede og fylder hele bredden). */
-const RY = 100;
-function rcx(i, cells) { return (i + 0.5) * 360 / cells; }
-function drawRhythm(svg, d, cells, o) {
+/* Tegning: én rytmelinje. Hvert tegn står midt over det felt, hvor det starter (felterne er lige brede og fylder
+   bredden mellem L og R, se rgeo). En helpause, der fylder en hel takt, står midt i takten, sådan som den skrives. */
+const RY = 100, C_MUTED = '#a7afd6', C_LINE = '#2a3560';   // samme farver som CSS-variablerne --muted og --line
+function rcx(i, g) { return g.L + (i + 0.5) * (360 - g.L - g.R) / g.cells; }
+function rtime(p, x, y, top, fs) {   // taktart: øverste tal over linjen, 4 under
+  [top, 4].forEach((t, i) => mk(p, 'text', { x, y: i ? y + fs * 0.83 : y - fs / 8, 'text-anchor': 'middle', 'font-size': fs, 'font-weight': 700, fill: C_INK }, t));
+}
+function rbarline(p, x, y) { mk(p, 'line', { x1: x, x2: x, y1: y - 16, y2: y + 16, stroke: C_STAFF, 'stroke-width': 1.4 }); }
+function rfinal(p, x, y) { rbarline(p, x - 7.5, y); mk(p, 'rect', { x: x - 4.5, y: y - 16, width: 4.5, height: 32, fill: C_STAFF }); }   // slutstreg; x er højre kant
+function drawRhythm(svg, d, g, o) {
   svg.innerHTML = ''; svg.setAttribute('viewBox', '0 0 360 170');
   STARS.filter(s => s[1] < 50).forEach(([x, y, r, op]) => mk(svg, 'circle', { cx: x, cy: y, r, fill: C_INK, opacity: op }));
-  // Efter svar står varigheden mellem noden og feltet (oppe i hjørnet sidder knappen "afspil igen").
-  for (let i = 0; i < cells; i++) mk(svg, 'line', { x1: rcx(i, cells), x2: rcx(i, cells), y1: o.labels ? RY + 44 : RY + 14, y2: 170, stroke: '#2a3560', 'stroke-width': 1, 'stroke-dasharray': '2 4' });
+  // Efter svar står varigheden mellem tegnet og feltet (oppe i hjørnet sidder knappen "afspil igen").
+  for (let i = 0; i < g.cells; i++) mk(svg, 'line', { x1: rcx(i, g), x2: rcx(i, g), y1: o.labels ? RY + 48 : RY + 24, y2: 170, stroke: C_LINE, 'stroke-width': 1, 'stroke-dasharray': '2 4' });
   mk(svg, 'line', { x1: 4, x2: 356.5, y1: RY, y2: RY, stroke: C_STAFF, 'stroke-width': 1.4 });
-  if (rcx(0, cells) > 34) ['4', '4'].forEach((t, i) => mk(svg, 'text', { x: 16, y: i ? RY + 20 : RY - 3, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 700, fill: C_INK }, t));
-  mk(svg, 'line', { x1: 349, x2: 349, y1: RY - 16, y2: RY + 16, stroke: C_STAFF, 'stroke-width': 1.4 });   // slutstreg
-  mk(svg, 'rect', { x: 352, y: RY - 16, width: 4.5, height: 32, fill: C_STAFF });
-  const per = 8 / cells, col = o.color || C_INK; let t = 0;
-  d.forEach(x => {
-    const cx = rcx(t / per, cells);
-    drawRNote(svg, cx, x, col);
-    if (o.labels) mk(svg, 'text', { x: cx, y: RY + 35, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: C_AMBER }, beatStr(x));
-    t += x;
+  if (g.L) rtime(svg, 10, RY, g.bar / 2, 21); else rtime(svg, 16, RY, g.bar / 2, 24);
+  const cw = (360 - g.L - g.R) / g.cells, n = g.cells / g.bars;   // feltbredde, felter pr. takt
+  for (let b = 1; b < g.bars; b++) rbarline(svg, g.L + b * n * cw, RY);   // taktstreg mellem takterne
+  rfinal(svg, 356.5, RY);
+  const col = o.color || C_INK, pos = [];
+  let t = 0; d.forEach(x => { pos.push(t); t += Math.abs(x); });
+  // To ottendedelsnoder på samme slag får en bjælke. En ottendedel alene får en fane.
+  const beam = i => d[i] === 1 && d[i + 1] === 1 && pos[i] % 2 === 0;
+  let sx0 = 0;
+  d.forEach((x, i) => {
+    const cell = pos[i] / g.per, len = Math.abs(x);
+    const cx = x < 0 && len === g.bar ? g.L + (Math.floor(cell / n) + 0.5) * n * cw : rcx(cell, g);
+    const grp = mk(svg, 'g', { 'data-x': x, 'data-cell': cell });
+    if (x < 0) drawRRest(grp, cx, RY, len, col);
+    else {
+      const sx = drawRNote(grp, cx, RY, x, col, beam(i) || beam(i - 1));
+      if (beam(i)) sx0 = sx; else if (beam(i - 1)) rbeam(grp, sx0, sx, RY, col);
+    }
+    // Varighed efter svar: noder ravgule, pauser grå (dem trykker man ikke på)
+    if (o.labels) mk(svg, 'text', { x: cx, y: RY + 40, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: x < 0 ? C_MUTED : C_AMBER }, beatStr(len));
   });
 }
-function drawRNote(svg, cx, x, col) {
-  if (x === 8) { mk(svg, 'ellipse', { cx, cy: RY, rx: 10.5, ry: 7, fill: 'none', stroke: col, 'stroke-width': 3 }); return; }   // helnode: åben, uden hals
-  const open = x === 4, rot = `rotate(-20 ${cx} ${RY})`;
-  mk(svg, 'ellipse', open ? { cx, cy: RY, rx: 9.2, ry: 6.6, fill: 'none', stroke: col, 'stroke-width': 2.4, transform: rot }
-                          : { cx, cy: RY, rx: 10, ry: 7.4, fill: col, transform: rot });
+/* Rytmetegn på en linje i højden y med midten i cx (bruges også i forklaringerne). x = varighed i ottendedele.
+   Noder står på linjen med halsen op. beamed: ottendedel uden fane, fordi den får en bjælke. Giver halsens x. */
+function drawRNote(p, cx, y, x, col, beamed) {
+  if (x === 8) { mk(p, 'ellipse', { cx, cy: y, rx: 10.5, ry: 7, fill: 'none', stroke: col, 'stroke-width': 3 }); return cx; }   // helnode: åben, uden hals
+  const open = x === 4 || x === 6, rot = `rotate(-20 ${cx} ${y})`;
+  mk(p, 'ellipse', open ? { cx, cy: y, rx: 9.2, ry: 6.6, fill: 'none', stroke: col, 'stroke-width': 2.4, transform: rot }
+                        : { cx, cy: y, rx: 10, ry: 7.4, fill: col, transform: rot });
   const sx = cx + (open ? 8.6 : 9);
-  mk(svg, 'line', { x1: sx, x2: sx, y1: RY - 1, y2: RY - 42, stroke: col, 'stroke-width': 2 });
-  if (x === 1) mk(svg, 'path', { d: `M ${sx} ${RY - 42} C ${sx + 1.6} ${RY - 33} ${sx + 12} ${RY - 29} ${sx + 10.5} ${RY - 15}`, fill: 'none', stroke: col, 'stroke-width': 2.4, 'stroke-linecap': 'round' });
+  mk(p, 'line', { x1: sx, x2: sx, y1: y - 1, y2: y - 42, stroke: col, 'stroke-width': 2 });
+  if (x === 1 && !beamed) mk(p, 'path', { d: `M ${sx} ${y - 42} C ${sx + 1.6} ${y - 33} ${sx + 12} ${y - 29} ${sx + 10.5} ${y - 15}`, fill: 'none', stroke: col, 'stroke-width': 2.4, 'stroke-linecap': 'round' });   // fane
+  if (x === 6 || x === 3) mk(p, 'circle', { cx: cx + 16.5, cy: y - 5, r: 2.7, fill: col });   // punktum: til højre for hovedet, i mellemrummet over linjen
+  return sx;
+}
+function rbeam(p, sx1, sx2, y, col) { mk(p, 'rect', { x: sx1 - 1, y: y - 42, width: sx2 - sx1 + 2, height: 6, fill: col }); }   // bjælke mellem to halse
+/* Pauser (x = længde): helpausen hænger under linjen, halvpausen ligger oven på den, fjerdedelspausen er en
+   zigzag med en krog forneden, ottendedelspausen et 7-tal med en prik. */
+function drawRRest(p, cx, y, x, col) {
+  if (x === 8 || x === 4) { mk(p, 'rect', { x: cx - 9, y: x === 8 ? y - 0.7 : y - 7.3, width: 18, height: 8, fill: col }); return; }
+  const g = mk(p, 'g', { transform: `translate(${cx} ${y})`, fill: 'none', stroke: col, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+  if (x === 2) {   // tynd streg ned mod højre, tyk kile ned mod venstre, tynd streg ned mod højre, krog forneden
+    mk(g, 'path', { d: 'M -3.5 -20 L 4.5 -10', 'stroke-width': 2.4 });
+    mk(g, 'path', { d: 'M 4.5 -10 L -4 -0.5', 'stroke-width': 6 });
+    mk(g, 'path', { d: 'M -4 -0.5 L 4.5 8.5', 'stroke-width': 2.4 });
+    mk(g, 'path', { d: 'M 4.5 8.5 C -2.5 6 -7.5 13.5 -0.5 20 C -3.5 14.5 -1.5 10 4.5 8.5 Z', fill: col, 'stroke-width': 1.6 });
+  } else {         // prik oppe til venstre, bue op til halsen, hals skråt ned mod venstre
+    mk(g, 'circle', { cx: -3.6, cy: -7, r: 3.8, fill: col, stroke: 'none' });
+    mk(g, 'path', { d: 'M -3.6 -3.4 Q 1.5 -2.6 5.5 -10.5 L -0.5 13', 'stroke-width': 2.3 });
+  }
 }
 
 function buildRGrid() {
-  const g = document.getElementById('rgrid'), n = rstageDef().cells;
-  g.innerHTML = ''; g.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+  const el = document.getElementById('rgrid'), g = rcur.g, n = g.cells;
+  el.innerHTML = ''; el.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;
+  el.style.padding = `0 ${g.R / 3.6}% 0 ${g.L / 3.6}%`;   // samme plads i siderne som i tegningen (viewBox 360 bred)
+  el.classList.toggle('many', n > 4);
   for (let i = 0; i < n; i++) {
-    const b = document.createElement('button'), name = cellName(i, n), og = name.endsWith('og');
+    const b = document.createElement('button'), name = cellName(i, g), og = name.endsWith('og');
     b.textContent = og ? 'og' : name;
     if (og) b.className = 'og';
-    b.setAttribute('aria-label', 'Slag ' + name); b.setAttribute('aria-pressed', 'false');
+    b.setAttribute('aria-label', (g.bars > 1 ? `Takt ${Math.floor(i / (n / g.bars)) + 1}, slag ` : 'Slag ') + name); b.setAttribute('aria-pressed', 'false');
     b.onclick = () => rtoggle(i);
-    g.appendChild(b);
+    el.appendChild(b);
   }
   rCheckState();
 }
@@ -764,7 +878,7 @@ function rCheckState() {
 function rcheck() {
   if (locked || S.track !== 'rytme' || !rcur || !rsel.size) return;
   locked = true; rCheckState();
-  const st = rstageDef(), on = onsets(rcur.d, st.cells), k = rkey(rcur.d);
+  const g = rcur.g, on = onsets(rcur.d, g), k = rkey(rcur.d);
   const right = on.length === rsel.size && on.every(i => rsel.has(i));
   const s = S.stats[k] || (S.stats[k] = { ok: 0, bad: 0 });
   // Valgte felter bliver grønne (rigtige) eller koralrøde (forkerte). Felter, man glemte, får en grøn kant.
@@ -773,40 +887,68 @@ function rcheck() {
     if (rsel.has(i)) b.classList.add(on.includes(i) ? 'ok' : 'bad');
     else if (on.includes(i)) b.classList.add('miss');
   });
-  drawRhythm(document.getElementById('staff'), rcur.d, st.cells, { labels: true, color: right ? C_OK : null });
+  drawRhythm(document.getElementById('staff'), rcur.d, g, { labels: true, color: right ? C_OK : null });
   if (S.sound) playRhythm(rcur.d);
-  const fb = document.getElementById('feedback');
+  const fb = document.getElementById('feedback'), st = rstageDef();
+  // Begge svar går videre af sig selv (ingen Næste-knap i rytme); Enter springer ventetiden over.
+  // Timeren ryddes i rnext og ved skift af trin, og den gør intet, hvis man imens har skiftet til toner.
+  let wait, then = next;
   if (right) {
     s.ok++; row++; if (row > S.bestRow) S.bestRow = row;
     updateRep(k, true); if (s.ok >= GOAL) learnRep(k);
-    fb.style.color = C_OK; fb.textContent = 'Rigtigt! ' + rcur.d.map(beatStr).join(' + ') + ' = ' + beatStr(rcur.d.reduce((a, x) => a + x, 0)) + ' slag';
+    if (st.pats.some(d => rkey(d) === k)) rround.add(k);
+    fb.style.color = C_OK; fb.textContent = 'Rigtigt! ' + sumStr(rcur.d, g);
     countDay(); save(); updateUI();
+    // Nyeste trin: klaret, når alle rytmer er rigtige 3 gange. Ældre trin: øvet, når alle rytmer er rigtige
+    // mindst én gang, siden trinnet blev startet. Frit spil har ingen ende.
     const p = rhythmProgress();
-    // Med lyd venter spillet, til rytmen er spillet færdig. Ellers 850 ms. "Rytmetrin klaret" og
+    if (p && (S.rstage >= S.rmax ? p.done >= p.total : st.pats.every(d => rround.has(rkey(d))))) then = rstageClear;
+    // Med lyd venter spillet, til den sidste node er spillet færdig. Ellers 850 ms. "Rytmetrin klaret" og
     // "Dagens mål klaret" (900 ms) venter på hinanden i modalLater-køen, uanset hvem der kommer først.
-    const wait = S.sound ? rlen(rcur.d) + 400 : 850;
-    const then = p.done >= p.total && S.rstage >= S.rmax ? rstageClear : next;
-    rTimer = setTimeout(() => { rTimer = null; if (S.track === 'rytme') then(); }, wait);   // ikke hvis man imens har skiftet til toner
+    wait = S.sound ? rlen(rcur.d) + 400 : 850;
   } else {
     s.bad++; row = 0; rretry.push({ d: rcur.d, wait: 3 }); updateRep(k, false);
-    fb.style.color = C_BAD; fb.textContent = (on.length === 1 ? 'Noden starter på ' : 'Noderne starter på ') + andList(on.map(i => cellName(i, st.cells)));
+    fb.style.color = C_BAD; fb.textContent = whereStr(on, g);
     save(); updateUI();
-    document.getElementById('nextBtn').style.display = 'block';
+    wait = Math.max(2500, S.sound ? rlen(rcur.d) + 800 : 0);   // tid til at se felterne, teksten og varighederne
   }
+  rThen = then;
+  rTimer = setTimeout(() => { rTimer = null; if (S.track === 'rytme') then(); }, wait);
+}
+function rskip() {   // Enter efter svar: videre med det samme (til næste rytme eller "Rytmetrin klaret")
+  const f = rTimer ? rThen : next;
+  clearTimeout(rTimer); rTimer = null; f();
 }
 document.getElementById('checkBtn').onclick = rcheck;
+/* Et klaret trin går altid videre til næste trin: det nyeste, når alle rytmer er rigtige 3 gange ("Rytmetrin
+   klaret"), et ældre, når alle rytmer er rigtige igen i denne omgang ("Trin øvet"). Frit spil har ingen ende
+   (rhythmProgress() er null), så det sidste trin, der kan klares, er 3/4-takt, og derefter kommer frit spil. */
 function rstageClear() {
-  S.rmax = Math.max(S.rmax, S.rstage + 1);
-  const more = S.rstage + 1 < R_STAGES.length;
-  if (more) S.rstage++;
+  if (S.rstage >= R_FREE) { next(); return; }
+  const practice = S.rstage < S.rmax;
+  S.rstage++; S.rmax = Math.max(S.rmax, S.rstage); rretry = [];
   save(); updateUI();
-  if (more) modalLater(`<h2>Rytmetrin klaret</h2><p>Alle rytmer er rigtige 3 gange. Næste: <b>${rstageDef().name}</b>.</p><button class="btn" id="ok">Videre</button>`, rstart);
-  else modalLater(`<h2>Rytmetrin klaret</h2><p>Alle rytmer i trinnet er rigtige 3 gange. Flere rytmetrin kommer senere.</p>
-    <p>Du kan øve videre her, eller vælge et trin med toner under <b>Vælg trin</b> i menuen.</p><button class="btn" id="ok">Øv videre</button>`, next);
+  modalLater(practice
+    ? `<h2>Trin øvet</h2><p>Du har svaret rigtigt på alle rytmer i trinnet. Næste: <b>${rstageDef().name}</b>.</p><button class="btn" id="ok">Videre</button>`
+    : `<h2>Rytmetrin klaret</h2><p>Alle rytmer er rigtige 3 gange. Næste: <b>${rstageDef().name}</b>.</p><button class="btn" id="ok">Videre</button>`, rstart);
 }
 
 /* ================== Forklaringer ================== */
 function demo(o, vb) { return `<svg class="demo" id="demo${demo.n = (demo.n || 0) + 1}" viewBox="${vb || '0 40 360 150'}"></svg>`; }
+/* Faste tegninger til rytme-forklaringerne. Klassen er rdemo (ikke demo), så showIntro ikke tegner dem om.
+   De tegnes med de samme rytmetegn som i spillet og sættes ind som tekst. */
+function rdemo(vb, label, draw) {
+  const sv = document.createElementNS(NS, 'svg');
+  [['class', 'rdemo'], ['viewBox', vb], ['role', 'img'], ['aria-label', label]].forEach(([k, v]) => sv.setAttribute(k, v));
+  draw(sv);
+  return sv.outerHTML;
+}
+function rdLine(p, x1, x2, y) { mk(p, 'line', { x1, x2, y1: y, y2: y, stroke: C_STAFF, 'stroke-width': 1.4 }); }
+function rdLabel(p, y, name, val) {   // navn (gråt) og værdi (ravgul) ude til højre, som i r1
+  mk(p, 'text', { x: 322, y: y - 4, 'text-anchor': 'end', 'font-size': 12, fill: C_MUTED }, name);
+  mk(p, 'text', { x: 322, y: y + 14, 'text-anchor': 'end', 'font-size': 14, 'font-weight': 600, fill: C_AMBER }, val);
+}
+function rdText(p, x, y, t, fs) { mk(p, 'text', { x, y, 'text-anchor': 'middle', 'font-size': fs || 11, fill: C_MUTED }, t); }
 const INTROS = {
   g: { title: 'Velkommen! Sådan læser du noder',
     html: () => `<p>Noder står på <b>5 linjer</b>. Nøglen først på linjerne fortæller, hvilke toner linjerne har.</p>
@@ -855,6 +997,75 @@ const INTROS = {
       <p>I <b>4/4-takt</b> er der 4 slag i hver takt. Felterne under rytmen er de 4 slag.</p>
       <p>Tryk på de felter, hvor en node <b>starter</b>, og tryk så <b>Tjek</b>. Efter en halvnode springer du et felt over, fordi den varer 2 slag.</p>
       <p>Der er ingen nedtælling. Tæl stille eller højt i dit eget tempo.</p>`,
+    draw: () => [] },
+  r2: { title: 'Rytme: pauser',
+    html: () => `<p>En <b>pause</b> er et stykke stilhed. Den varer lige så længe som noden med samme navn.</p>
+      ${rdemo('0 0 336 214', 'Helnode og helpause varer 4 slag. Halvnode og halvpause varer 2 slag. Fjerdedelsnode og fjerdedelspause varer 1 slag.', sv => {
+        rdText(sv, 42, 16, 'Node'); rdText(sv, 104, 16, 'Pause');
+        [[8, 'Helpause', '4 slag'], [4, 'Halvpause', '2 slag'], [2, 'Fjerdedelspause', '1 slag']].forEach(([x, n, v], i) => {
+          const y = 58 + i * 66;
+          rdLine(sv, 14, 134, y); drawRNote(sv, 42, y, x, C_INK); drawRRest(sv, 104, y, x, C_INK); rdLabel(sv, y, n, v);
+        });
+      })}
+      <p><b>Helpausen hænger</b> under linjen. <b>Halvpausen ligger</b> oven på linjen.</p>
+      <p>Pauser trykker du <b>ikke</b> på. Tryk kun, hvor en node starter, men tæl pausens slag med.</p>
+      <p>En helpause fylder en hel takt. Derfor kommer den i rytmer med <b>2 takter</b>, og så er felterne 1 2 3 4 og 1 2 3 4.</p>`,
+    draw: () => [] },
+  r3: { title: 'Rytme: ottendedele',
+    html: () => `<p>En <b>ottendedelsnode</b> varer et halvt slag. To ottendedele med en <b>bjælke</b> varer tilsammen 1 slag.</p>
+      ${rdemo('0 0 336 196', 'To ottendedele med bjælke over felterne 1 og og, og en fjerdedelsnode over felt 2. Nedenunder en ottendedelsnode med fane og en ottendedelspause.', sv => {
+        const y = 60;
+        rdLine(sv, 14, 176, y);
+        [34, 74, 114, 154].forEach((x, i) => {
+          mk(sv, 'line', { x1: x, x2: x, y1: y + 24, y2: y + 38, stroke: C_LINE, 'stroke-dasharray': '2 4' });
+          rdText(sv, x, y + 52, ['1', 'og', '2', 'og'][i], 13);
+        });
+        rbeam(sv, drawRNote(sv, 34, y, 1, C_INK, true), drawRNote(sv, 74, y, 1, C_INK, true), y, C_INK);
+        drawRNote(sv, 114, y, 2, C_INK);
+        rdLabel(sv, y, 'To ottendedele', '½ + ½ = 1 slag');
+        const y2 = 166;
+        rdLine(sv, 14, 134, y2); drawRNote(sv, 42, y2, 1, C_INK); drawRRest(sv, 104, y2, 1, C_INK);
+        rdLabel(sv, y2, 'Ottendedelsnode og -pause', '½ slag');
+      })}
+      <p>Nu er hvert felt et <b>halvt slag</b>, og du tæller <b>1 og 2 og 3 og 4 og</b>. En fjerdedelsnode varer 2 felter, så og-feltet efter den er tomt.</p>
+      <p>Står en ottendedel alene, har den en <b>fane</b> i stedet for en bjælke. Ottendedelspausen ligner et 7-tal med en prik.</p>`,
+    draw: () => [] },
+  r4: { title: 'Rytme: punkterede noder',
+    html: () => `<p>Et <b>punktum</b> efter noden gør den halvt så lang igen.</p>
+      ${rdemo('0 0 336 200', 'En punkteret halvnode varer 3 slag. En punkteret fjerdedelsnode varer halvandet slag. En punkteret fjerdedel og en ottendedel varer tilsammen 2 slag.', sv => {
+        [[[6], 'Punkteret halvnode', '2 + 1 = 3 slag'], [[3], 'Punkteret fjerdedel', '1 + ½ = 1½ slag'], [[3, 1], 'Med en ottendedel efter', '1½ + ½ = 2 slag']].forEach(([d, n, v], i) => {
+          const y = 54 + i * 64;
+          rdLine(sv, 14, 140, y); drawRNote(sv, 40, y, d[0], C_INK); if (d[1]) drawRNote(sv, 104, y, d[1], C_INK);
+          rdLabel(sv, y, n, v);
+        });
+      })}
+      <p>En <b>punkteret halvnode</b> varer 3 slag. En <b>punkteret fjerdedel</b> varer 1½ slag, og tit kommer der en ottendedel lige efter på et <b>og</b>. Tilsammen fylder de 2 slag.</p>
+      <p>Felterne er stadig halve slag: 1 og 2 og 3 og 4 og.</p>`,
+    draw: () => [] },
+  r5: { title: 'Rytme: 3/4-takt',
+    html: () => `<p>I <b>3/4-takt</b> er der <b>3 slag</b> i hver takt. Det øverste tal i taktarten fortæller, hvor mange slag der er.</p>
+      ${rdemo('0 0 336 190', 'To takter i 3/4. Tre fjerdedelsnoder på slag 1, 2 og 3. En punkteret halvnode, der fylder hele takten.', sv => {
+        [[[2, 2, 2], 'Tre fjerdedele', '1 + 1 + 1 = 3 slag'], [[6], 'Punkteret halvnode', '3 slag, en hel takt']].forEach(([d, n, v], r) => {
+          const y = 58 + r * 90;
+          rdLine(sv, 6, 184, y); rtime(sv, 20, y, 3, 22); rfinal(sv, 184, y);
+          [56, 102, 148].forEach((x, i) => rdText(sv, x, y + 34, String(i + 1), 13));
+          d.forEach((x, i) => drawRNote(sv, 56 + i * 46, y, x, C_INK));
+          rdLabel(sv, y, n, v);
+        });
+      })}
+      <p>Felterne er <b>1 og 2 og 3 og</b>. Kig altid på taktarten først.</p>`,
+    draw: () => [] },
+  r6: { title: 'Rytme: frit spil',
+    html: () => `<p>Nu blandes rytmer fra alle trin: noder, pauser, ottendedele og punkterede noder, i både <b>4/4</b> og <b>3/4</b>.</p>
+      ${rdemo('0 0 336 108', 'En takt i 4/4 med en halvnode og to fjerdedele, og en takt i 3/4 med en halvnode og en fjerdedel.', sv => {
+        [[4, 14, [[44, 4], [84, 2], [114, 2]]], [3, 182, [[44, 4], [96, 2]]]].forEach(([n, x, notes]) => {
+          rdLine(sv, x, x + 140, 56); rtime(sv, x + 14, 56, n, 22); rfinal(sv, x + 140, 56);
+          notes.forEach(([dx, v]) => drawRNote(sv, x + dx, 56, v, C_INK));
+          rdText(sv, x + 70, 100, `${n} slag i hver takt`, 12);
+        });
+      })}
+      <p>Kig på taktarten først, og læs over rytmen, om hvert felt er et slag eller et halvt slag.</p>
+      <p>Frit spil har ingen ende. Øv, så længe du har lyst.</p>`,
     draw: () => [] },
   ksG: { title: 'Faste fortegn',
     html: () => `<p>Kryds og b kan også stå <b>lige efter nøglen</b>. Så hedder de <b>faste fortegn</b>, og de gælder for alle noder med det navn.</p>
@@ -989,7 +1200,7 @@ function openStages() {
   html += `<div class="stgroup">Rytme</div><div class="stlist">`;
   R_STAGES.forEach((r, i) => {
     const locked = i > S.rmax, here = S.track === 'rytme' && i === S.rstage;
-    const st = here ? ['now', 'Du er her'] : locked ? ['', 'Låst'] : i < S.rmax ? ['ok', 'Klaret'] : ['now', r.pats.some(x => rcnt(x)) ? 'I gang' : 'Ny'];
+    const st = here ? ['now', 'Du er her'] : locked ? ['', 'Låst'] : i < S.rmax ? ['ok', 'Klaret'] : ['now', r.free ? 'Åben' : r.pats.some(x => rcnt(x)) ? 'I gang' : 'Ny'];
     html += `<button class="stbtn${here ? ' cur' : ''}" data-r="${i}"${locked ? ' disabled' : ''}><span><small>Rytme · trin ${i + 1} · ${r.title}</small>${r.sub}</span><span class="st ${st[0]}">${st[1]}</span></button>`;
   });
   html += '</div>';
@@ -1017,7 +1228,7 @@ function openStats() {
     <p>Rigtige: <b>${ok}</b> · Forkerte: <b>${ba}</b> · Træfsikkerhed: <b>${ok + ba ? Math.round(100 * ok / (ok + ba)) : 0}%</b></p>
     <p>Dagsstreak: <b>${currentStreak()}</b> (bedste ${S.bestStreak}) · Bedste række: <b>${S.bestRow}</b></p>
     <p>Toner: <b>${d.name}</b>${p ? ` – ${p.notes} / ${p.n} toner klaret` : ''}</p>
-    <p>Rytme: <b>${rstageDef().title}</b> – ${rp.notes} / ${rp.n} rytmer klaret${rDue ? ` · ${rDue} venter på repetition` : ''}</p>
+    <p>Rytme: <b>${rstageDef().title}</b>${rp ? ` – ${rp.notes} / ${rp.n} rytmer klaret` : ''}${rDue ? ` · ${rDue} venter på repetition` : ''}</p>
     <p>Repetition: <b>${dueKeys().length}</b> venter i dag · <b>${tRev.length}</b> lærte toner · <b>${tRev.filter(k => S.rev[k].box >= 3).length}</b> sidder godt (8+ dage mellem gentagelser)</p>
     <p><b>Toner du skal øve</b></p>
     ${hard.length ? hard.map(h => { const t = h.s.ok + h.s.bad, a = h.s.ok / t; return `<span class="tag ${a > .8 ? 'good' : a > .5 ? 'mid' : 'bad2'}">${h.it.clef === 'treble' ? 'G' : 'F'}-nøgle${h.it.ks ? ' · ' + KEYSIG[h.it.ks].name : ''} · ${noteName(h.it)} (${posDesc(h.it.pos)}) ${Math.round(100 * a)}%</span>`; }).join('') : '<p>Ingen fejl endnu</p>'}
@@ -1112,10 +1323,15 @@ document.addEventListener('touchstart', () => {}, { passive: true });   // eller
    fejlen at glemme fortegnet ved nøglen, der øves. */
 document.addEventListener('keydown', e => {
   if (modalOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (S.track === 'rytme') {   // tallene 1-4 slår felter til og fra, Enter er Tjek (eller Næste efter svar)
-    const n = parseInt(e.key, 10);
-    if (n >= 1 && n <= rstageDef().cells) rtoggle(n - 1);
-    else if (e.key === 'Enter') { e.preventDefault(); if (locked) next(); else rcheck(); }
+  if (S.track === 'rytme') {
+    // Et felt pr. slag: tallene 1-8 slår felterne til og fra i rækkefølge (i 2 takter er 5 takt 2, slag 1).
+    // Halve slag (1 og 2 og ...): tallet er slaget, og tasten lige under tallet (Q W E R) er og-feltet efter det.
+    // Enter er Tjek, og efter svar springer Enter ventetiden over.
+    const g = rcur && rcur.g, n = parseInt(e.key, 10), og = ['KeyQ', 'KeyW', 'KeyE', 'KeyR'].indexOf(e.code);
+    if (g && g.res === 1 && n >= 1 && n <= g.cells) rtoggle(n - 1);
+    else if (g && g.res === 2 && n >= 1 && n <= g.cells / 2) rtoggle(2 * n - 2);
+    else if (g && g.res === 2 && og >= 0 && og < g.cells / 2) rtoggle(2 * og + 1);
+    else if (e.key === 'Enter') { e.preventDefault(); if (locked) rskip(); else rcheck(); }
     return;
   }
   const k = e.key.toUpperCase(), i = LET.indexOf(k);
@@ -1126,6 +1342,10 @@ document.addEventListener('keydown', e => {
 
 try { if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
 S.maxStage = Math.max(S.maxStage || 0, S.stage);   // ældre gemte data har kun S.stage
+// Rytme: da der kun var ét rytmetrin, endte man efter det på trin 1 med S.rmax = 1 ("flere rytmetrin kommer
+// senere"). Nu fortsætter sådan en spiller på trin 2. S.rver gør, at det kun sker én gang.
+if (!S.rver) { if (S.rstage === 0 && S.rmax >= 1) S.rstage = 1; S.rver = 1; }
+S.rmax = Math.min(S.rmax, R_FREE);
 migrateRep(); save();
 if (S.track === 'rytme') rstart(); else introFor(S.stage, next);
 updateUI();
