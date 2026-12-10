@@ -1,4 +1,4 @@
-const CACHE = 'nodespillet-v2';
+const CACHE = 'nodespillet-v3';
 const FILES = ['./', 'index.html', 'manifest.json', 'icon.svg', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
